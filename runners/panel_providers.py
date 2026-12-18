@@ -155,10 +155,20 @@ def _detect_forbidden_tool_use(tool: str, name: str, arg_text: str) -> str | Non
     low_name = name.lower()
     low_arg = arg_text.lower()
     if tool in ("chrome-html", "python-pptx"):
-        if "mcp__" in low_name or "sculta" in low_name or "craft_" in low_name:
+        if (
+            "mcp__" in low_name
+            or "sculta" in low_name
+            or "craft_" in low_name
+            or low_name == "mcp_tool_call"
+        ):
             return f"baseline `{tool}` invoked forbidden MCP/tool `{name}`"
-        if "sculta-doc" in low_arg or "sculta-mcp" in low_arg:
-            return f"baseline `{tool}` shell command referenced forbidden `{name}` / sculta"
+        if low_name in ("bash", "command_execution", "run_command"):
+            # Match actual sculta-doc / sculta-mcp binary/subcommand execution, not prose strings.
+            if re.search(
+                r"(?:^|\n|[;&|]\s*|/(?:[^\s/]+/)*)sculta-(?:doc|mcp)\s+(?:eval|inspect|tx|export|mcp|finalize|bench)\b",
+                low_arg,
+            ) or re.search(r"/(?:target|bin)/sculta-(?:doc|mcp)\b", low_arg):
+                return f"baseline `{tool}` shell command invoked forbidden `{name}` / sculta"
     return None
 
 
@@ -347,10 +357,11 @@ def parse_claude_stream(stdout: str, tool: str) -> dict:
     result_ev: dict | None = None
     tool_calls: list[dict] = []
     assistant_text: list[str] = []
+    seen_msg_usage: dict[str, tuple[int, int]] = {}
     build_calls = 0
     guardrail_errors: list[str] = []
 
-    for line in stdout.splitlines():
+    for line_idx, line in enumerate(stdout.splitlines()):
         s = line.strip()
         if not s.startswith("{"):
             continue
@@ -361,6 +372,17 @@ def parse_claude_stream(stdout: str, tool: str) -> dict:
         etype = ev.get("type")
         if etype == "assistant":
             msg = ev.get("message") or {}
+            msg_id = str(msg.get("id") or ev.get("uuid") or f"line_{line_idx}")
+            u = msg.get("usage")
+            if isinstance(u, dict):
+                out_t = int(u.get("output_tokens") or 0)
+                in_t = (
+                    int(u.get("input_tokens") or 0)
+                    + int(u.get("cache_read_input_tokens") or 0)
+                    + int(u.get("cache_creation_input_tokens") or 0)
+                )
+                prev_out, prev_in = seen_msg_usage.get(msg_id, (0, 0))
+                seen_msg_usage[msg_id] = (max(prev_out, out_t), max(prev_in, in_t))
             for blk in msg.get("content") or []:
                 if not isinstance(blk, dict):
                     continue
@@ -413,13 +435,21 @@ def parse_claude_stream(stdout: str, tool: str) -> dict:
         if completion_tokens == 0 and isinstance(result_ev.get("usage"), dict):
             u = result_ev["usage"]
             completion_tokens = int(u.get("output_tokens") or 0)
-            input_tokens = int(u.get("input_tokens") or 0) + int(
-                u.get("cache_read_input_tokens") or 0
-            ) + int(u.get("cache_creation_input_tokens") or 0)
+            input_tokens = (
+                int(u.get("input_tokens") or 0)
+                + int(u.get("cache_read_input_tokens") or 0)
+                + int(u.get("cache_creation_input_tokens") or 0)
+            )
+    else:
+        completion_tokens = sum(pair[0] for pair in seen_msg_usage.values())
+        input_tokens = sum(pair[1] for pair in seen_msg_usage.values())
+        if seen_msg_usage:
+            turns = len(seen_msg_usage)
 
     tokens_estimated = False
-    if completion_tokens == 0 and assistant_text:
-        completion_tokens = estimate_tokens("\n".join(assistant_text))
+    if completion_tokens == 0 and (assistant_text or tool_calls):
+        corpus = "\n".join(assistant_text) + ("\n" + json.dumps(tool_calls) if tool_calls else "")
+        completion_tokens = estimate_tokens(corpus)
         tokens_estimated = True
 
     if turns == 0 and tool_calls:
@@ -551,10 +581,10 @@ def _find_first_numeric(obj: object, keys: tuple[str, ...]) -> float | None:
 
 
 def parse_agy_output(stdout: str, tool: str, model: str = "gemini-4-neon-high") -> dict:
-    """Tolerant parser for `agy --output-format stream-json|json` telemetry."""
+    """Parser for `agy --output-format stream-json|json` telemetry (`step_update` & legacy envelopes)."""
     events: list[dict] = []
     stripped = stdout.strip()
-    if stripped.startswith("{") and stripped.endswith("}"):
+    if stripped.startswith("{") and stripped.endswith("}") and "\n" not in stripped:
         try:
             events = [json.loads(stripped)]
         except json.JSONDecodeError:
@@ -571,6 +601,12 @@ def parse_agy_output(stdout: str, tool: str, model: str = "gemini-4-neon-high") 
 
     completion_tokens = 0
     input_tokens = 0
+    cached_tokens = 0
+    step_output_tokens = 0
+    step_input_tokens = 0
+    step_cached_tokens = 0
+    step_turns = 0
+    seen_done_steps: set[int] = set()
     cost_usd = 0.0
     tool_calls: list[dict] = []
     texts: list[str] = []
@@ -585,6 +621,67 @@ def parse_agy_output(stdout: str, tool: str, model: str = "gemini-4-neon-high") 
     cost_keys = ("total_cost_usd", "cost_usd", "costUSD")
 
     for ev in events:
+        # 1. Native `agy` NDJSON schema (`event`: init | step_update | result)
+        ev_kind = str(ev.get("event") or "").lower()
+        if ev_kind == "step_update":
+            su = ev.get("step_update") or {}
+            if str(su.get("state") or "").upper() != "DONE":
+                continue
+            step_idx = su.get("step_index")
+            if isinstance(step_idx, int):
+                if step_idx in seen_done_steps:
+                    continue
+                seen_done_steps.add(step_idx)
+            stype = str(su.get("step_type") or "").lower()
+            if stype == "agent_response":
+                step_turns += 1
+                usage = su.get("usage") or {}
+                step_output_tokens += int(usage.get("output_tokens") or 0)
+                step_input_tokens += int(usage.get("input_tokens") or 0) + int(
+                    usage.get("cache_read_tokens") or 0
+                )
+                step_cached_tokens += int(usage.get("cache_read_tokens") or 0)
+            elif stype == "tool":
+                tname = str(su.get("tool_name") or "")
+                params = (su.get("tool_info") or {}).get("parameters") or {}
+                if isinstance(params, dict) and "CommandLine" in params:
+                    arg_str = str(params.get("CommandLine") or "")
+                elif isinstance(params, dict):
+                    arg_str = json.dumps(params)
+                else:
+                    arg_str = str(params)
+                tool_calls.append({"name": tname, "arg_preview": arg_str[:160]})
+                err = _detect_forbidden_tool_use(tool, tname, arg_str)
+                if err:
+                    guardrail_errors.append(err)
+                if tool == "sculta-doc" and (tname == "eval" or tname.endswith("eval")):
+                    build_calls += 1
+                elif _is_build_bash_cmd(arg_str, tool):
+                    build_calls += 1
+            continue
+
+        if ev_kind == "result" and isinstance(ev.get("result"), dict):
+            res = ev["result"]
+            has_result = True
+            status_str = str(res.get("status") or "").upper()
+            if status_str and status_str != "SUCCESS":
+                is_error = True
+            usage = res.get("usage") or {}
+            res_out = int(usage.get("output_tokens") or 0)
+            res_in = int(usage.get("input_tokens") or 0) + int(
+                usage.get("cache_read_tokens") or 0
+            )
+            res_cached = int(usage.get("cache_read_tokens") or 0)
+            completion_tokens = max(completion_tokens, res_out)
+            input_tokens = max(input_tokens, res_in)
+            cached_tokens = max(cached_tokens, res_cached)
+            if isinstance(res.get("num_turns"), int):
+                explicit_turns = max(explicit_turns, int(res["num_turns"]))
+            if isinstance(res.get("response"), str):
+                texts.append(res["response"])
+            continue
+
+        # 2. Fallback generic `type`-keyed JSON schema
         etype = str(ev.get("type") or "").lower()
         if etype == "result" or "result" in ev:
             has_result = True
@@ -604,7 +701,6 @@ def parse_agy_output(stdout: str, tool: str, model: str = "gemini-4-neon-high") 
         if c_val is not None:
             cost_usd = max(cost_usd, float(c_val))
 
-        # Collect text and tool calls across common event envelopes
         for txt_key in ("text", "result", "response", "delta"):
             val = ev.get(txt_key)
             if isinstance(val, str) and val.strip():
@@ -645,6 +741,13 @@ def parse_agy_output(stdout: str, tool: str, model: str = "gemini-4-neon-high") 
             elif _is_build_bash_cmd(arg_str, tool):
                 build_calls += 1
 
+    if completion_tokens == 0 and step_output_tokens > 0:
+        completion_tokens = step_output_tokens
+    if input_tokens == 0 and step_input_tokens > 0:
+        input_tokens = step_input_tokens
+    if cached_tokens == 0 and step_cached_tokens > 0:
+        cached_tokens = step_cached_tokens
+
     tokens_estimated = False
     if completion_tokens == 0:
         corpus = "\n".join(texts) + "\n" + json.dumps(tool_calls) if events else stdout
@@ -654,10 +757,17 @@ def parse_agy_output(stdout: str, tool: str, model: str = "gemini-4-neon-high") 
 
     cost_estimated = False
     if cost_usd == 0.0 and (completion_tokens > 0 or input_tokens > 0):
-        cost_usd = _estimate_cost(model, input_tokens, completion_tokens)
+        cost_usd = _estimate_cost(model, input_tokens, completion_tokens, cached_tokens)
         cost_estimated = True
 
-    turns = max(explicit_turns, len(tool_calls) + 1 if (tool_calls or texts or stdout.strip()) else 0)
+    turns = (
+        step_turns
+        if step_turns > 0
+        else max(
+            explicit_turns,
+            len(tool_calls) + 1 if (tool_calls or texts or stdout.strip()) else 0,
+        )
+    )
     return {
         "completion_tokens": completion_tokens,
         "input_tokens": input_tokens,
@@ -668,8 +778,8 @@ def parse_agy_output(stdout: str, tool: str, model: str = "gemini-4-neon-high") 
         "cost_usd": round(cost_usd, 6),
         "cost_estimated": cost_estimated,
         "tool_calls": tool_calls,
-        "is_error": is_error or (not events and not stdout.strip()),
-        "stop_reason": "completed" if (has_result or not is_error) else "failed",
+        "is_error": is_error or (not has_result and not seen_done_steps and not events and not stdout.strip()),
+        "stop_reason": "completed" if (has_result and not is_error) else "failed",
         "guardrail_errors": guardrail_errors,
     }
 
@@ -850,25 +960,60 @@ Also return `ranking` ordered best-to-worst (e.g. ["B", "A", "C"]). Respond ONLY
 """
 
 
+def _strip_md_json_fences(raw: str) -> str:
+    txt = raw.strip()
+    m = re.match(r"^```(?:json)?\s*\n(.*?)\n```\s*$", txt, re.DOTALL | re.IGNORECASE)
+    if m:
+        return m.group(1).strip()
+    if "{" in txt and "}" in txt:
+        start = txt.find("{")
+        end = txt.rfind("}")
+        if end > start:
+            return txt[start : end + 1]
+    return txt
+
+
+def _try_unwrap_verdict(obj: object) -> dict | None:
+    if isinstance(obj, str):
+        cleaned = _strip_md_json_fences(obj)
+        if cleaned.startswith("{"):
+            try:
+                return _try_unwrap_verdict(json.loads(cleaned))
+            except json.JSONDecodeError:
+                return None
+        return None
+    if not isinstance(obj, dict):
+        return None
+    if isinstance(obj.get("candidates"), dict):
+        return obj
+    for key in ("structured_output", "result", "response"):
+        if key in obj:
+            inner = _try_unwrap_verdict(obj[key])
+            if inner is not None:
+                return inner
+    item = obj.get("item")
+    if isinstance(item, dict) and "text" in item:
+        inner = _try_unwrap_verdict(item["text"])
+        if inner is not None:
+            return inner
+    return None
+
+
 def _extract_json_from_response(provider: str, stdout: str, last_msg_path: Path | None) -> dict:
     if last_msg_path is not None and last_msg_path.is_file():
-        raw = last_msg_path.read_text(encoding="utf-8").strip()
-        if raw.startswith("{"):
-            return json.loads(raw)
+        unwrapped = _try_unwrap_verdict(last_msg_path.read_text(encoding="utf-8"))
+        if unwrapped is not None:
+            return unwrapped
 
     stripped = stdout.strip()
     if stripped.startswith("{") and stripped.endswith("}"):
-        envelope = json.loads(stripped)
-        if isinstance(envelope.get("structured_output"), dict):
-            return envelope["structured_output"]
-        if isinstance(envelope.get("result"), dict):
-            return envelope["result"]
-        if isinstance(envelope.get("result"), str) and envelope["result"].strip().startswith("{"):
-            return json.loads(envelope["result"])
-        if "candidates" in envelope:
-            return envelope
+        try:
+            unwrapped = _try_unwrap_verdict(json.loads(stripped))
+            if unwrapped is not None:
+                return unwrapped
+        except json.JSONDecodeError:
+            pass
 
-    # Fallback: scan NDJSON events from the end
     for line in reversed(stdout.splitlines()):
         s = line.strip()
         if not s.startswith("{"):
@@ -877,18 +1022,9 @@ def _extract_json_from_response(provider: str, stdout: str, last_msg_path: Path 
             ev = json.loads(s)
         except json.JSONDecodeError:
             continue
-        if isinstance(ev.get("structured_output"), dict):
-            return ev["structured_output"]
-        if isinstance(ev.get("candidates"), dict):
-            return ev
-        item = ev.get("item")
-        if isinstance(item, dict) and isinstance(item.get("text"), str):
-            txt = item["text"].strip()
-            if txt.startswith("{"):
-                return json.loads(txt)
-        res = ev.get("result")
-        if isinstance(res, str) and res.strip().startswith("{"):
-            return json.loads(res)
+        unwrapped = _try_unwrap_verdict(ev)
+        if unwrapped is not None:
+            return unwrapped
     raise ValueError(f"could not extract structured JSON verdict from `{provider}` output")
 
 

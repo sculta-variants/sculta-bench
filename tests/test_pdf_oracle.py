@@ -83,6 +83,29 @@ class PdfOracleTests(unittest.TestCase):
         self.assertEqual(verdict["errors"][0]["code"], "COLLISION")
         self.assertGreater(verdict["errors"][0]["measured"], 1.0)
 
+    def test_vertical_leading_embox_kiss_not_flagged_as_collision(self) -> None:
+        # Consecutive wrapped lines with <=15% vertical em-box touch should pass cleanly.
+        xml_kiss = """<?xml version="1.0" encoding="UTF-8"?>
+        <html xmlns="http://www.w3.org/1999/xhtml">
+          <body><doc><page width="960.0" height="540.0">
+            <word xMin="50.0" yMin="100.0" xMax="140.0" yMax="110.0">LineOne</word>
+            <word xMin="50.0" yMin="109.5" xMax="140.0" yMax="119.5">LineTwo</word>
+          </page></doc></body>
+        </html>"""
+        self.assertTrue(grade_bbox_xml(xml_kiss)["ok"])
+
+        # Genuine >15% vertical collision is still flagged.
+        xml_real = """<?xml version="1.0" encoding="UTF-8"?>
+        <html xmlns="http://www.w3.org/1999/xhtml">
+          <body><doc><page width="960.0" height="540.0">
+            <word xMin="50.0" yMin="100.0" xMax="140.0" yMax="110.0">LineOne</word>
+            <word xMin="50.0" yMin="106.0" xMax="140.0" yMax="116.0">LineTwo</word>
+          </page></doc></body>
+        </html>"""
+        verdict_real = grade_bbox_xml(xml_real)
+        self.assertFalse(verdict_real["ok"])
+        self.assertEqual(verdict_real["errors"][0]["code"], "COLLISION")
+
     def test_empty_document_detected(self) -> None:
         xml = """<?xml version="1.0" encoding="UTF-8"?>
         <html xmlns="http://www.w3.org/1999/xhtml">

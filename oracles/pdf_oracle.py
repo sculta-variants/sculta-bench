@@ -368,6 +368,10 @@ def _extract_bbox_data(
                     horiz_overlap = max(0.0, min(w1.x1, w2.x1) - max(w1.x0, w2.x0))
                     if horiz_overlap <= 0.35 * min_h:
                         continue
+                else:
+                    vert_overlap = max(0.0, min(w1.y1, w2.y1) - max(w1.y0, w2.y0))
+                    if vert_overlap <= 0.15 * min_h:
+                        continue
                 area = _intersection_area(w1, w2)
                 if area > COLLISION_MIN_AREA_PT2:
                     errors.append(

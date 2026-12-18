@@ -14,6 +14,7 @@ from runners.gate1_agent_panel import (
     STRATIFIED_8_TASK_IDS,
     build_panel_manifest,
     main as panel_main,
+    reparse_panel_entries,
     run_judge_phase,
     run_panel_entries,
 )
@@ -24,6 +25,7 @@ from runners.panel_media import (
     render_artifact_contact_sheet,
 )
 from runners.panel_providers import (
+    _extract_json_from_response,
     build_agy_cmd,
     build_claude_cmd,
     build_codex_cmd,
@@ -268,6 +270,221 @@ class Gate1PanelDriverTests(unittest.TestCase):
         self.assertTrue(a_res["tokens_estimated"])
         self.assertGreater(a_res["completion_tokens"], 5)
         self.assertEqual(a_res["turns"], 3)
+
+    def test_guardrail_prose_vs_cli_agy_step_schema_claude_timeout_and_fences(self) -> None:
+        # Prose "Sculta-Doc v1.0" inside Write or heredoc must NOT flag baseline runs.
+        claude_prose = "\n".join(
+            [
+                json.dumps(
+                    {
+                        "type": "assistant",
+                        "message": {
+                            "id": "m1",
+                            "usage": {"input_tokens": 100, "output_tokens": 40},
+                            "content": [
+                                {"type": "tool_use", "name": "Write", "input": {"content": "<h1>Sculta-Doc v1.0</h1>"}},
+                                {"type": "tool_use", "name": "Bash", "input": {"command": "cat > index.html <<'EOF'\n<p>Sculta-Doc v1.0</p>\nEOF"}},
+                            ],
+                        },
+                    }
+                ),
+                # Duplicate message id with updated partial usage keeps max (deduped)
+                json.dumps(
+                    {
+                        "type": "assistant",
+                        "message": {
+                            "id": "m1",
+                            "usage": {"input_tokens": 100, "output_tokens": 90},
+                            "content": [],
+                        },
+                    }
+                ),
+            ]
+        )
+        cp = parse_claude_stream(claude_prose, "chrome-html")
+        self.assertEqual(cp["guardrail_errors"], [])
+        self.assertEqual(cp["completion_tokens"], 90)
+        self.assertEqual(cp["turns"], 1)
+        self.assertTrue(cp["is_error"])
+
+        # Actual CLI invocation of sculta-doc eval MUST still flag baseline runs.
+        codex_cli_cheat = json.dumps(
+            {
+                "type": "item.completed",
+                "item": {"type": "command_execution", "command": "/usr/local/bin/sculta-doc eval doc.typ --out output.pdf"},
+            }
+        )
+        self.assertEqual(len(parse_codex_jsonl(codex_cli_cheat, "chrome-html")["guardrail_errors"]), 1)
+
+        # Native agy stream-json schema (step_update + result) — completed & timed out
+        agy_steps = "\n".join(
+            [
+                json.dumps({"event": "init", "init": {"model": "gemini-4-neon-high"}}),
+                json.dumps(
+                    {
+                        "event": "step_update",
+                        "step_update": {
+                            "step_index": 1,
+                            "state": "DONE",
+                            "step_type": "agent_response",
+                            "usage": {"input_tokens": 1000, "output_tokens": 300, "cache_read_tokens": 200},
+                        },
+                    }
+                ),
+                json.dumps(
+                    {
+                        "event": "step_update",
+                        "step_update": {
+                            "step_index": 2,
+                            "state": "DONE",
+                            "step_type": "tool",
+                            "tool_name": "run_command",
+                            "tool_info": {"parameters": {"CommandLine": "sculta-doc eval doc.typ --out output.pdf"}},
+                        },
+                    }
+                ),
+                json.dumps(
+                    {
+                        "event": "step_update",
+                        "step_update": {
+                            "step_index": 3,
+                            "state": "DONE",
+                            "step_type": "agent_response",
+                            "usage": {"input_tokens": 500, "output_tokens": 200, "cache_read_tokens": 1000},
+                        },
+                    }
+                ),
+                json.dumps(
+                    {
+                        "event": "step_update",
+                        "step_update": {
+                            "step_index": 4,
+                            "state": "DONE",
+                            "step_type": "tool",
+                            "tool_name": "run_command",
+                            "tool_info": {"parameters": {"CommandLine": "sculta-doc eval doc.typ --out output.pdf"}},
+                        },
+                    }
+                ),
+            ]
+        )
+        # Timed-out stream (no result event) keeps summed step tokens & real turns/repairs
+        agy_tout = parse_agy_output(agy_steps, "sculta-doc")
+        self.assertEqual(agy_tout["completion_tokens"], 500)
+        self.assertEqual(agy_tout["turns"], 2)
+        self.assertEqual(agy_tout["build_calls"], 2)
+        self.assertEqual(agy_tout["repair_turns"], 1)
+        self.assertFalse(agy_tout["tokens_estimated"])
+
+        agy_done_line = json.dumps(
+            {
+                "event": "result",
+                "result": {
+                    "status": "SUCCESS",
+                    "num_turns": 1,
+                    "usage": {"input_tokens": 1500, "output_tokens": 650, "cache_read_tokens": 1200},
+                    "response": "Done.",
+                },
+            }
+        )
+        agy_done = parse_agy_output(agy_steps + "\n" + agy_done_line, "sculta-doc")
+        self.assertEqual(agy_done["completion_tokens"], 650)
+        self.assertEqual(agy_done["turns"], 2)
+        self.assertEqual(agy_done["repair_turns"], 1)
+        self.assertFalse(agy_done["is_error"])
+
+        # Fenced JSON inside agy result.response unwraps cleanly
+        fenced_envelope = json.dumps(
+            {
+                "event": "result",
+                "result": {
+                    "status": "SUCCESS",
+                    "response": "```json\n{\"candidates\": {\"A\": {\"overall\": 4.2}}, \"ranking\": [\"A\"]}\n```",
+                },
+            }
+        )
+        verdict = _extract_json_from_response("agy", fenced_envelope, None)
+        self.assertEqual(verdict["ranking"], ["A"])
+        self.assertEqual(verdict["candidates"]["A"]["overall"], 4.2)
+
+    def test_reparse_preserves_blind_scores_and_refreshes_metrics(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            td_p = Path(td)
+            manifest_path = td_p / "manifest.json"
+            rk = "exec_04_product_launch__claude__chrome-html"
+            art_dir = td_p / "artifacts" / rk
+            log_dir = td_p / "logs" / rk
+            tr_dir = td_p / "transcripts"
+            art_dir.mkdir(parents=True)
+            log_dir.mkdir(parents=True)
+            tr_dir.mkdir(parents=True)
+
+            pdf_path = art_dir / "output.pdf"
+            pdf_path.write_bytes(_minimal_pdf_bytes("Launch Sculta-Doc Architecture Milestones Benchmarks"))
+            (log_dir / "stdout.jsonl").write_text(
+                json.dumps(
+                    {
+                        "type": "assistant",
+                        "message": {
+                            "id": "x1",
+                            "content": [
+                                {"type": "tool_use", "name": "Write", "input": {"content": "Sculta-Doc v1.0"}}
+                            ],
+                        },
+                    }
+                )
+                + "\n"
+                + json.dumps(
+                    {
+                        "type": "result",
+                        "num_turns": 3,
+                        "total_cost_usd": 0.05,
+                        "is_error": False,
+                        "modelUsage": {"claude-opus-5-5": {"inputTokens": 500, "outputTokens": 420}},
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            manifest = {
+                "suite": "gate1_doc_20",
+                "tasks": [
+                    {
+                        "id": "exec_04_product_launch",
+                        "category": "Executive / Pitch Slides (16:9)",
+                        "format": "deck-16x9",
+                        "min_pages": 1,
+                        "min_font_pt": 11.0,
+                        "required_terms": ["Launch", "Sculta-Doc"],
+                    }
+                ],
+                "runs": [
+                    {
+                        "run_key": rk,
+                        "task_id": "exec_04_product_launch",
+                        "category": "Executive / Pitch Slides (16:9)",
+                        "provider": "claude",
+                        "model": "claude-opus-5-5",
+                        "tool": "chrome-html",
+                        "status": "completed",
+                        "completion_tokens": 99999,
+                        "degenerate": True,
+                        "oracle_passed": False,
+                        "blind_scores": [4.3],
+                        "blind_details": [{"judge_provider": "codex", "overall": 4.3}],
+                        "artifact_path": str(pdf_path),
+                    }
+                ],
+            }
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+            res = reparse_panel_entries(manifest_path)
+            self.assertEqual(res["reparsed_logs"], 1)
+            updated = json.loads(manifest_path.read_text(encoding="utf-8"))["runs"][0]
+            self.assertEqual(updated["completion_tokens"], 420)
+            self.assertFalse(updated["degenerate"])
+            self.assertTrue(updated["oracle_passed"])
+            self.assertEqual(updated["blind_scores"], [4.3])
 
     def test_contact_sheet_png_and_blind_packaging(self) -> None:
         red = RgbImage(width=80, height=60, pixels=bytes([200, 40, 40]) * (80 * 60))
