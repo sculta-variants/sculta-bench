@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>data_04_ab_experiment</title>
+<style>
+  @page { size: 960.0pt 540.0pt; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #f8fafc; color: #0f172a; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 11.0pt; line-height: 1.72; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .page { width: 960.0pt; height: 540.0pt; padding: 36pt; background: #f8fafc; page-break-after: always; overflow: hidden; display: flex; flex-direction: column; }
+  .page:last-child { page-break-after: auto; }
+  .section-page { justify-content: center; }
+  .section-bar { border-left: 4pt solid #1d4ed8; padding-left: 16pt; }
+  .section-bar h1 { font-size: 30pt; line-height: 1.35; margin: 0 0 14pt 0; }
+  .kicker { font-size: 11pt; line-height: 1.4; font-weight: 700; color: #1d4ed8; letter-spacing: 0.08em; margin-bottom: 8pt; }
+  .slide-title { font-size: 22pt; line-height: 1.4; margin: 0 0 12pt 0; }
+  .doc-title { font-size: 18pt; line-height: 1.4; margin: 0 0 10pt 0; }
+  .summary { margin: 0 0 14pt 0; font-size: 10.5pt; line-height: 1.72; }
+  .divider { border: 0; border-top: 0.75pt solid #cbd5e1; margin: 0 0 14pt 0; width: 100%; }
+  .stack { display: flex; flex-direction: column; gap: 14pt; }
+  .cols-55 { display: grid; grid-template-columns: 55% 1fr; gap: 18pt; }
+  .cols-58 { display: grid; grid-template-columns: 58% 1fr; gap: 18pt; }
+  .cols-50 { display: grid; grid-template-columns: 1fr 1fr; gap: 16pt; }
+  .cols-42 { display: grid; grid-template-columns: 42% 1fr; gap: 14pt; }
+  .cols-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14pt; }
+  .card { background: #ffffff; border: 0.75pt solid #cbd5e1; border-radius: 6pt; padding: 14pt; }
+  .card h3 { font-size: 13pt; line-height: 1.45; margin: 0 0 10pt 0; }
+  .card p { margin: 0; line-height: 1.72; }
+  .metric-val { font-size: 22pt; line-height: 1.35; font-weight: 700; color: #1d4ed8; margin-bottom: 8pt; }
+  .muted { color: #475569; font-size: 11pt; line-height: 1.55; }
+  .subtitle { font-size: 14pt; line-height: 1.55; margin: 0; }
+  .callout { background: #eff6ff; border: 0.5pt solid #cbd5e1; border-left-width: 3pt; border-radius: 4pt; padding: 12pt; line-height: 1.68; }
+  table { width: 100%; border-collapse: collapse; font-size: 11.0pt; line-height: 1.65; }
+  th, td { border: 0.5pt solid #cbd5e1; padding: 8pt; text-align: left; line-height: 1.65; }
+  th { background: #eff6ff; font-weight: 700; }
+  tbody tr:nth-child(odd) { background: #ffffff; }
+  tbody tr:nth-child(even) { background: #f8fafc; }
+  .figure-box { text-align: center; }
+  .figure-box img { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+  .caption { margin-top: 6pt; font-size: 10.5pt; color: #475569; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.95em; }
+</style>
+</head>
+<body>
+<section class="page"><div class="kicker">EXPERIMENT SETUP</div><h2 class="slide-title">A/B Harness Arms &amp; Hypothesis</h2><hr class="divider"/><div class="cols-50">
+  <div class="card"><h3>Control Arm</h3><p>Control LLM generates raw HTML + CSS without structural pre-check and fixes errors via screenshots.</p></div>
+  <div class="card"><h3>Treatment Arm</h3><p>Treatment LLM runs strict CoW eval with Frame-tree line attribution before raster proof.</p></div>
+</div></section><section class="page"><div class="kicker">READOUT</div><h2 class="slide-title">Measured Defect Rate Delta</h2><hr class="divider"/><div class="cols-58">
+  <div class="figure-box"><img src="../assets/metrics_bar.svg" alt="Treatment vs Control completion quality comparison"/><div class="caption">Treatment vs Control completion quality comparison</div></div>
+  <div class="card"><h3>Statistically Clean Improvement</h3><p>Oracle Defect rate dropped from 24% to 0% with a -68% completion-token Delta across 20 tasks.</p></div>
+</div></section>
+</body>
+</html>

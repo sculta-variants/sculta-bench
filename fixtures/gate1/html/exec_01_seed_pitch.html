@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>exec_01_seed_pitch</title>
+<style>
+  @page { size: 960.0pt 540.0pt; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #f8fafc; color: #0f172a; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 11.0pt; line-height: 1.72; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .page { width: 960.0pt; height: 540.0pt; padding: 36pt; background: #f8fafc; page-break-after: always; overflow: hidden; display: flex; flex-direction: column; }
+  .page:last-child { page-break-after: auto; }
+  .section-page { justify-content: center; }
+  .section-bar { border-left: 4pt solid #1d4ed8; padding-left: 16pt; }
+  .section-bar h1 { font-size: 30pt; line-height: 1.35; margin: 0 0 14pt 0; }
+  .kicker { font-size: 11pt; line-height: 1.4; font-weight: 700; color: #1d4ed8; letter-spacing: 0.08em; margin-bottom: 8pt; }
+  .slide-title { font-size: 22pt; line-height: 1.4; margin: 0 0 12pt 0; }
+  .doc-title { font-size: 18pt; line-height: 1.4; margin: 0 0 10pt 0; }
+  .summary { margin: 0 0 14pt 0; font-size: 10.5pt; line-height: 1.72; }
+  .divider { border: 0; border-top: 0.75pt solid #cbd5e1; margin: 0 0 14pt 0; width: 100%; }
+  .stack { display: flex; flex-direction: column; gap: 14pt; }
+  .cols-55 { display: grid; grid-template-columns: 55% 1fr; gap: 18pt; }
+  .cols-58 { display: grid; grid-template-columns: 58% 1fr; gap: 18pt; }
+  .cols-50 { display: grid; grid-template-columns: 1fr 1fr; gap: 16pt; }
+  .cols-42 { display: grid; grid-template-columns: 42% 1fr; gap: 14pt; }
+  .cols-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14pt; }
+  .card { background: #ffffff; border: 0.75pt solid #cbd5e1; border-radius: 6pt; padding: 14pt; }
+  .card h3 { font-size: 13pt; line-height: 1.45; margin: 0 0 10pt 0; }
+  .card p { margin: 0; line-height: 1.72; }
+  .metric-val { font-size: 22pt; line-height: 1.35; font-weight: 700; color: #1d4ed8; margin-bottom: 8pt; }
+  .muted { color: #475569; font-size: 11pt; line-height: 1.55; }
+  .subtitle { font-size: 14pt; line-height: 1.55; margin: 0; }
+  .callout { background: #eff6ff; border: 0.5pt solid #cbd5e1; border-left-width: 3pt; border-radius: 4pt; padding: 12pt; line-height: 1.68; }
+  table { width: 100%; border-collapse: collapse; font-size: 11.0pt; line-height: 1.65; }
+  th, td { border: 0.5pt solid #cbd5e1; padding: 8pt; text-align: left; line-height: 1.65; }
+  th { background: #eff6ff; font-weight: 700; }
+  tbody tr:nth-child(odd) { background: #ffffff; }
+  tbody tr:nth-child(even) { background: #f8fafc; }
+  .figure-box { text-align: center; }
+  .figure-box img { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+  .caption { margin-top: 6pt; font-size: 10.5pt; color: #475569; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.95em; }
+</style>
+</head>
+<body>
+<section class="page section-page">
+  <div class="section-bar">
+    <h1>Sculta Synthesis Suite</h1>
+    <p class="muted subtitle">Closed-world deterministic authoring for autonomous coding agents</p>
+  </div>
+</section><section class="page"><div class="kicker">PROBLEM</div><h2 class="slide-title">Why Agent Documents Fail Today</h2><hr class="divider"/><div class="cols-55">
+  <div class="stack">
+    <div class="card"><h3>Open-World Coordinator Tax</h3><p>Coding agents waste 10+ turns and thousands of tokens guessing slide bounds in python-pptx and spawning heavy browser instances per edit.</p></div>
+    <div class="callout" style="border-left-color:#b45309">Blind layout loops drive silent clipping and broken contrast.</div>
+  </div>
+  <div class="stack"><div class="card"><div class="metric-val">22%</div><div class="muted">Overflow defect rate</div></div><div class="card"><div class="metric-val">1.6s</div><div class="muted">Chrome cold-start cost</div></div></div>
+</div></section><section class="page"><div class="kicker">SOLUTION</div><h2 class="slide-title">Deterministic Typst Frame Linter</h2><hr class="divider"/><div class="cols-58">
+  <div class="figure-box"><img src="../assets/arch_pipeline.svg" alt="Closed-world Typst host and Frame-tree check flow"/><div class="caption">Closed-world Typst host and Frame-tree check flow</div></div>
+  <div class="card"><h3>Zero-ML Geometric Inspection</h3><p>Compiles native Typst ASTs in memory and inspects resolved axis-aligned boxes before pixel rasterization.</p></div>
+</div></section><section class="page"><div class="kicker">TRACTION</div><h2 class="slide-title">Gate 1 Benchmarks &amp; KPIs</h2><hr class="divider"/><div class="stack"><table><thead><tr><th>Benchmark Metric</th><th>Legacy Baseline</th><th>Sculta-Doc</th></tr></thead><tbody><tr><td>Warm compile + proof</td><td>780 ms</td><td>&lt; 15 ms</td></tr><tr><td>Structural oracle pass</td><td>72%</td><td>100%</td></tr><tr><td>MCP tool schema footprint</td><td>3,200 tok</td><td>591 tok</td></tr></tbody></table><div class="callout" style="border-left-color:#15803d">Gate 1 establishes &gt;50x latency advantage over headless Chrome.</div></div></section><section class="page"><div class="kicker">MOAT</div><h2 class="slide-title">Closed-World Protocol vs Ad-Hoc Scripts</h2><hr class="divider"/><div class="cols-50">
+  <div class="card"><h3>Ad-Hoc Generators</h3><p>No atomic rollback, host-dependent system fonts, and unverified CSS/OpenXML box wrapping.</p></div>
+  <div class="card"><h3>Sculta Protocol</h3><p>4-tool MCP schema, CoW rollback on exit code 3, bundled OFL fonts, and .sculta-lock.json guarantees.</p></div>
+</div></section><section class="page"><div class="kicker">ASK</div><h2 class="slide-title">Seed Milestone &amp; Gate 2 Unlock</h2><hr class="divider"/><div class="cols-55">
+  <div class="stack">
+    <div class="card"><h3>18-Month Execution Plan</h3><p>Stage 1 ships Sculta-Core and Sculta-Doc with 24 months of Runway to complete Stage 2 Sculta-2D vector routing.</p></div>
+    <div class="callout" style="border-left-color:#1d4ed8">Next funding Gate unlocks orthogonal routing and PCB keepouts.</div>
+  </div>
+  <div class="stack"><div class="card"><div class="metric-val">$1.8M</div><div class="muted">Seed Round</div></div><div class="card"><div class="metric-val">24 mo</div><div class="muted">Target Runway</div></div></div>
+</div></section>
+</body>
+</html>

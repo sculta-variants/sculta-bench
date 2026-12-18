@@ -1,0 +1,50 @@
+{
+  "schema_version": "1.0",
+  "producer": {
+    "tool": "sculta-viz",
+    "version": "0.1.0",
+    "source_sha256": "f1b4eb0bf8777e46731b9a330603943c62bfd02465c3187f26118f08b875e997"
+  },
+  "artifact_path": "latency_chart.svg",
+  "format": "svg",
+  "units": "pt",
+  "bounds": {
+    "width": 480.0,
+    "height": 270.0,
+    "intrinsic_px": [
+      960,
+      540
+    ]
+  },
+  "semantic_anchors": {
+    "sculta_bar": {
+      "bbox": [
+        88.0,
+        196.0,
+        172.0,
+        220.0
+      ],
+      "center": [
+        130.0,
+        208.0
+      ]
+    },
+    "chrome_bar": {
+      "bbox": [
+        316.0,
+        48.0,
+        400.0,
+        220.0
+      ],
+      "center": [
+        358.0,
+        134.0
+      ]
+    }
+  },
+  "palette_tokens": {
+    "background": "#ffffff",
+    "primary_ink": "#0f172a",
+    "accent": "#1d4ed8"
+  }
+}

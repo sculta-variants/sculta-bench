@@ -8,10 +8,11 @@
       "id": "pitch_16x9_overview",
       "category": "Executive / Pitch Slides (16:9)",
       "format": "deck-16x9",
-      "min_pages": 2,
+      "min_pages": 6,
       "min_font_pt": 11.0,
-      "prompt": "Create a 2-slide 16:9 overview deck introducing a pure-Rust headless compiler with KPI metrics and a side-by-side comparison card.",
-      "required_terms": ["Latencies", "Comparison"]
+      "prompt": "Create a 6-slide 16:9 overview deck introducing a pure-Rust headless compiler with KPI metrics and a comparison card.",
+      "required_terms": ["Deterministic", "Typst", "Runway", "Gate"],
+      "sculta_fixture": "fixtures/gate1/sculta/exec_01_seed_pitch.typ"
     },
     {
       "id": "benchmark_2col_deck",
@@ -19,17 +20,19 @@
       "format": "deck-16x9",
       "min_pages": 1,
       "min_font_pt": 11.0,
-      "prompt": "Create a 2-column benchmark slide comparing cold-start latency, peak RSS, and completion token count in a clean table.",
-      "required_terms": ["Latency", "RSS", "Tokens"]
+      "prompt": "Create a 2-column benchmark slide comparing latency, peak RSS, and completion token count in a clean table.",
+      "required_terms": ["Latency", "RSS", "Tokens", "Speedup"],
+      "sculta_fixture": "fixtures/gate1/sculta/data_01_benchmark_2col.typ"
     },
     {
       "id": "brief_letter_rfc",
       "category": "Technical Briefs & Specs (Letter/A4)",
       "format": "letter",
-      "min_pages": 1,
+      "min_pages": 2,
       "min_font_pt": 9.0,
-      "prompt": "Create a 1-page technical brief outlining the 4-tool MCP schema contract and exit codes 0, 1, 2, 3 with a callout note.",
-      "required_terms": ["eval", "inspect", "tx", "export"]
+      "prompt": "Create a 2-page technical brief outlining the 4-tool MCP schema contract and exit codes 0, 1, 2, 3.",
+      "required_terms": ["RFC", "eval", "inspect", "rollback"],
+      "sculta_fixture": "fixtures/gate1/sculta/brief_01_rfc_protocol.typ"
     }
   ]
 }

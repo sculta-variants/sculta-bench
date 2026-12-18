@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>brief_04_api_reference</title>
+<style>
+  @page { size: 612.0pt 792.0pt; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #f8fafc; color: #0f172a; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 9.0pt; line-height: 1.72; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .page { width: 612.0pt; height: 792.0pt; padding: 36pt; background: #f8fafc; page-break-after: always; overflow: hidden; display: flex; flex-direction: column; }
+  .page:last-child { page-break-after: auto; }
+  .section-page { justify-content: center; }
+  .section-bar { border-left: 4pt solid #1d4ed8; padding-left: 16pt; }
+  .section-bar h1 { font-size: 30pt; line-height: 1.35; margin: 0 0 14pt 0; }
+  .kicker { font-size: 11pt; line-height: 1.4; font-weight: 700; color: #1d4ed8; letter-spacing: 0.08em; margin-bottom: 8pt; }
+  .slide-title { font-size: 22pt; line-height: 1.4; margin: 0 0 12pt 0; }
+  .doc-title { font-size: 18pt; line-height: 1.4; margin: 0 0 10pt 0; }
+  .summary { margin: 0 0 14pt 0; font-size: 10.5pt; line-height: 1.72; }
+  .divider { border: 0; border-top: 0.75pt solid #cbd5e1; margin: 0 0 14pt 0; width: 100%; }
+  .stack { display: flex; flex-direction: column; gap: 14pt; }
+  .cols-55 { display: grid; grid-template-columns: 55% 1fr; gap: 18pt; }
+  .cols-58 { display: grid; grid-template-columns: 58% 1fr; gap: 18pt; }
+  .cols-50 { display: grid; grid-template-columns: 1fr 1fr; gap: 16pt; }
+  .cols-42 { display: grid; grid-template-columns: 42% 1fr; gap: 14pt; }
+  .cols-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14pt; }
+  .card { background: #ffffff; border: 0.75pt solid #cbd5e1; border-radius: 6pt; padding: 14pt; }
+  .card h3 { font-size: 13pt; line-height: 1.45; margin: 0 0 10pt 0; }
+  .card p { margin: 0; line-height: 1.72; }
+  .metric-val { font-size: 22pt; line-height: 1.35; font-weight: 700; color: #1d4ed8; margin-bottom: 8pt; }
+  .muted { color: #475569; font-size: 11pt; line-height: 1.55; }
+  .subtitle { font-size: 14pt; line-height: 1.55; margin: 0; }
+  .callout { background: #eff6ff; border: 0.5pt solid #cbd5e1; border-left-width: 3pt; border-radius: 4pt; padding: 12pt; line-height: 1.68; }
+  table { width: 100%; border-collapse: collapse; font-size: 9.0pt; line-height: 1.65; }
+  th, td { border: 0.5pt solid #cbd5e1; padding: 8pt; text-align: left; line-height: 1.65; }
+  th { background: #eff6ff; font-weight: 700; }
+  tbody tr:nth-child(odd) { background: #ffffff; }
+  tbody tr:nth-child(even) { background: #f8fafc; }
+  .figure-box { text-align: center; }
+  .figure-box img { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+  .caption { margin-top: 6pt; font-size: 10.5pt; color: #475569; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.95em; }
+</style>
+</head>
+<body>
+<section class="page">
+  <h2 class="doc-title">Sculta-Doc CLI &amp; MCP API Reference</h2>
+  <p class="summary">Concise CLI and JSON-RPC MCP reference; inline examples render using bundled JetBrains Mono monospace.</p>
+  <div class="stack">
+    <div class="cols-50">
+  <div class="card"><h3>MCP Server Startup</h3><p>Launch `sculta-doc mcp --root ./workspace` so local `.typ` includes and `#figure-ref` assets resolve inside a canonical root jail.</p></div>
+  <div class="card"><h3>Snapshots &amp; Lock</h3><p>Call `tx(action=&quot;checkpoint&quot;)` before major edits and `tx(action=&quot;finalize&quot;)` once `#doc-setup` sets `status: &quot;final&quot;`.</p></div>
+</div>
+    <table><thead><tr><th>Subcommand</th><th>Key Flags</th><th>Notes</th></tr></thead><tbody><tr><td>eval</td><td>--root, --date, --out</td><td>Runs CoW compile + lints</td></tr><tr><td>inspect</td><td>--lint, --page, --topic</td><td>Metrics, sidecars, docs</td></tr><tr><td>export</td><td>--out, --pages, --size</td><td>PDF, SVG, PNG + sidecar</td></tr><tr><td>finalize</td><td>--version, --date, --lock</td><td>Pins final lockfile</td></tr></tbody></table>
+    <div class="callout" style="border-left-color:#1d4ed8">All subcommands return deterministic exit codes 0, 1, 2, or 3.</div>
+  </div>
+</section><section class="page">
+  <h2 class="doc-title">Semantic Stdlib Primitives &amp; Lint Codes</h2>
+  <p class="summary">Every primitive emits structured metadata consumed by the Frame-tree walker.</p>
+  <div class="stack">
+    <div class="cols-50">
+  <div class="card"><h3>Layout Primitives</h3><p>Use `#slide`, `#section-page`, `#cols`, `#grid`, `#stack`, `#card`, `#metric`, `#callout`, `#comparison`, `#table-clean`, and `#figure-ref`.</p></div>
+  <div class="card"><h3>Contrast &amp; Overlays</h3><p>Text above gradients, images, or partial shapes triggers lazy background raster sampling at 10th-percentile contrast.</p></div>
+</div>
+    <table><thead><tr><th>Diagnostic Code</th><th>Default Severity</th><th>Trigger</th></tr></thead><tbody><tr><td>OVERFLOW</td><td>Error</td><td>&gt; 0.5pt bounds spill</td></tr><tr><td>COLLISION</td><td>Error</td><td>&gt; 1.0pt^2 sibling overlap</td></tr><tr><td>CONTRAST</td><td>Error</td><td>&lt; 4.5:1 normal / 3.0:1 large</td></tr><tr><td>REPRODUCIBILITY</td><td>Error</td><td>Unbumped final edit</td></tr></tbody></table>
+    <div class="callout" style="border-left-color:#15803d">Query inspect(topic=&quot;lints&quot;) anytime for machine-readable rule floors.</div>
+  </div>
+</section>
+</body>
+</html>

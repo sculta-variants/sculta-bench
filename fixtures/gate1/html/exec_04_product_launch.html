@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>exec_04_product_launch</title>
+<style>
+  @page { size: 960.0pt 540.0pt; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #0f172a; color: #f8fafc; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 11.0pt; line-height: 1.72; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .page { width: 960.0pt; height: 540.0pt; padding: 36pt; background: #0f172a; page-break-after: always; overflow: hidden; display: flex; flex-direction: column; }
+  .page:last-child { page-break-after: auto; }
+  .section-page { justify-content: center; }
+  .section-bar { border-left: 4pt solid #60a5fa; padding-left: 16pt; }
+  .section-bar h1 { font-size: 30pt; line-height: 1.35; margin: 0 0 14pt 0; }
+  .kicker { font-size: 11pt; line-height: 1.4; font-weight: 700; color: #60a5fa; letter-spacing: 0.08em; margin-bottom: 8pt; }
+  .slide-title { font-size: 22pt; line-height: 1.4; margin: 0 0 12pt 0; }
+  .doc-title { font-size: 18pt; line-height: 1.4; margin: 0 0 10pt 0; }
+  .summary { margin: 0 0 14pt 0; font-size: 10.5pt; line-height: 1.72; }
+  .divider { border: 0; border-top: 0.75pt solid #334155; margin: 0 0 14pt 0; width: 100%; }
+  .stack { display: flex; flex-direction: column; gap: 14pt; }
+  .cols-55 { display: grid; grid-template-columns: 55% 1fr; gap: 18pt; }
+  .cols-58 { display: grid; grid-template-columns: 58% 1fr; gap: 18pt; }
+  .cols-50 { display: grid; grid-template-columns: 1fr 1fr; gap: 16pt; }
+  .cols-42 { display: grid; grid-template-columns: 42% 1fr; gap: 14pt; }
+  .cols-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14pt; }
+  .card { background: #1e293b; border: 0.75pt solid #334155; border-radius: 6pt; padding: 14pt; }
+  .card h3 { font-size: 13pt; line-height: 1.45; margin: 0 0 10pt 0; }
+  .card p { margin: 0; line-height: 1.72; }
+  .metric-val { font-size: 22pt; line-height: 1.35; font-weight: 700; color: #60a5fa; margin-bottom: 8pt; }
+  .muted { color: #cbd5e1; font-size: 11pt; line-height: 1.55; }
+  .subtitle { font-size: 14pt; line-height: 1.55; margin: 0; }
+  .callout { background: #1e3a5f; border: 0.5pt solid #334155; border-left-width: 3pt; border-radius: 4pt; padding: 12pt; line-height: 1.68; }
+  table { width: 100%; border-collapse: collapse; font-size: 11.0pt; line-height: 1.65; }
+  th, td { border: 0.5pt solid #334155; padding: 8pt; text-align: left; line-height: 1.65; }
+  th { background: #1e3a5f; font-weight: 700; }
+  tbody tr:nth-child(odd) { background: #1e293b; }
+  tbody tr:nth-child(even) { background: #0f172a; }
+  .figure-box { text-align: center; }
+  .figure-box img { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+  .caption { margin-top: 6pt; font-size: 10.5pt; color: #cbd5e1; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.95em; }
+</style>
+</head>
+<body>
+<section class="page section-page">
+  <div class="section-bar">
+    <h1>Sculta-Doc v1.0 Launch</h1>
+    <p class="muted subtitle">Sub-30 ms deterministic deck synthesis for AI agents (Available now under AGPL-3.0)</p>
+  </div>
+</section><section class="page"><div class="kicker">HIGHLIGHTS</div><h2 class="slide-title">Engineered for Agent Reliability</h2><hr class="divider"/><div class="cols-55">
+  <div class="stack">
+    <div class="card"><h3>Dark Mode Native Tokens</h3><p>Built-in slate Dark theme verifies 4.5:1 WCAG contrast on every text span before final export.</p></div>
+    <div class="callout" style="border-left-color:#1d4ed8">Launch builds bundle IBM Plex Sans, Serif, and JetBrains Mono.</div>
+  </div>
+  <div class="stack"><div class="card"><div class="metric-val">14 ms</div><div class="muted">Warm eval p50 Latency</div></div><div class="card"><div class="metric-val">100%</div><div class="muted">OFL bundled fonts</div></div></div>
+</div></section><section class="page"><div class="kicker">DEVELOPER WORKFLOW</div><h2 class="slide-title">From Broken Drafts to Verified Decks</h2><hr class="divider"/><div class="cols-50">
+  <div class="card"><h3>Manual Visual Fixes</h3><p>Repeated screenshots just to notice clipped labels or unreadable footnotes.</p></div>
+  <div class="card"><h3>Line-Pinned Diagnostics</h3><p>Exact line numbers and container IDs pinpointed immediately in &lt;5 ms.</p></div>
+</div></section><section class="page"><div class="kicker">RELEASE</div><h2 class="slide-title">Package &amp; CLI Availability</h2><hr class="divider"/><div class="stack"><table><thead><tr><th>Channel</th><th>Artifact</th><th>Status</th></tr></thead><tbody><tr><td>GitHub Release</td><td>sculta-doc binary</td><td>Available</td></tr><tr><td>Nix Flake</td><td>x86_64 + arm64 devShell</td><td>Available</td></tr><tr><td>MCP Stdio</td><td>eval / inspect / tx / export</td><td>Ready</td></tr></tbody></table><div class="callout" style="border-left-color:#15803d">Run sculta-doc mcp --root workspace to integrate.</div></div></section>
+</body>
+</html>

@@ -1,0 +1,369 @@
+{
+  "suite": "gate1_doc_20",
+  "version": "1.0.0",
+  "reference": "docs/04-benchmark-methodology.md#31-gate-1-suite--sculta-doc-vs-python-pptx--headless-chrome-htmlpdf-20-tasks",
+  "oracle": "oracles/pdf_oracle.py",
+  "pptx_oracle": "oracles/pptx_oracle.py",
+  "tasks": [
+    {
+      "id": "exec_01_seed_pitch",
+      "category": "Executive / Pitch Slides (16:9)",
+      "format": "deck-16x9",
+      "theme": "slate-light",
+      "min_pages": 6,
+      "min_font_pt": 11.0,
+      "prompt": "Create a 6-slide 16:9 seed pitch deck covering thesis, closed-world linter solution, Frame-tree architecture, traction metrics, competitive comparison table, and funding ask.",
+      "required_terms": [
+        "Deterministic",
+        "Typst",
+        "Runway",
+        "Gate"
+      ],
+      "sculta_fixture": "fixtures/gate1/sculta/exec_01_seed_pitch.typ",
+      "html_fixture": "fixtures/gate1/html/exec_01_seed_pitch.html",
+      "pptx_fixture": "fixtures/gate1/pptx/exec_01_seed_pitch.py"
+    },
+    {
+      "id": "exec_02_quarterly_review",
+      "category": "Executive / Pitch Slides (16:9)",
+      "format": "deck-16x9",
+      "theme": "slate-light",
+      "min_pages": 4,
+      "min_font_pt": 11.0,
+      "prompt": "Create a 4-slide 16:9 Q4 executive review deck with ARR metrics, regional pipeline table, latency chart SVG, and top Q1 priorities.",
+      "required_terms": [
+        "Revenue",
+        "Pipeline",
+        "Retention",
+        "Priorities"
+      ],
+      "sculta_fixture": "fixtures/gate1/sculta/exec_02_quarterly_review.typ",
+      "html_fixture": "fixtures/gate1/html/exec_02_quarterly_review.html",
+      "pptx_fixture": "fixtures/gate1/pptx/exec_02_quarterly_review.py"
+    },
+    {
+      "id": "exec_03_arch_tradeoffs",
+      "category": "Executive / Pitch Slides (16:9)",
+      "format": "deck-16x9",
+      "theme": "slate-light",
+      "min_pages": 3,
+      "min_font_pt": 11.0,
+      "prompt": "Create a 3-slide 16:9 architecture tradeoff deck comparing embedded Typst compilation against browser DOM rendering.",
+      "required_terms": [
+        "Memory",
+        "Determinism",
+        "Isolation",
+        "Rollback"
+      ],
+      "sculta_fixture": "fixtures/gate1/sculta/exec_03_arch_tradeoffs.typ",
+      "html_fixture": "fixtures/gate1/html/exec_03_arch_tradeoffs.html",
+      "pptx_fixture": "fixtures/gate1/pptx/exec_03_arch_tradeoffs.py"
+    },
+    {
+      "id": "exec_04_product_launch",
+      "category": "Executive / Pitch Slides (16:9)",
+      "format": "deck-16x9",
+      "theme": "slate-dark",
+      "min_pages": 4,
+      "min_font_pt": 11.0,
+      "prompt": "Create a 4-slide dark-theme product launch deck introducing Sculta-Doc v1.0, key launch metrics, and availability milestones.",
+      "required_terms": [
+        "Launch",
+        "Dark",
+        "Latency",
+        "Available"
+      ],
+      "sculta_fixture": "fixtures/gate1/sculta/exec_04_product_launch.typ",
+      "html_fixture": "fixtures/gate1/html/exec_04_product_launch.html",
+      "pptx_fixture": "fixtures/gate1/pptx/exec_04_product_launch.py"
+    },
+    {
+      "id": "exec_05_board_update",
+      "category": "Executive / Pitch Slides (16:9)",
+      "format": "deck-16x9",
+      "theme": "slate-light",
+      "min_pages": 3,
+      "min_font_pt": 11.0,
+      "prompt": "Create a 3-slide 16:9 board update covering cash burn, customer onboarding KPIs, and quarterly staffing targets.",
+      "required_terms": [
+        "Burn",
+        "Onboarding",
+        "Margin",
+        "Staffing"
+      ],
+      "sculta_fixture": "fixtures/gate1/sculta/exec_05_board_update.typ",
+      "html_fixture": "fixtures/gate1/html/exec_05_board_update.html",
+      "pptx_fixture": "fixtures/gate1/pptx/exec_05_board_update.py"
+    },
+    {
+      "id": "exec_06_roadmap_milestones",
+      "category": "Executive / Pitch Slides (16:9)",
+      "format": "deck-16x9",
+      "theme": "slate-light",
+      "min_pages": 3,
+      "min_font_pt": 11.0,
+      "prompt": "Create a 3-slide 16:9 multi-stage product roadmap deck covering Stage 1 Doc, Stage 2 2D Vector, and Stage 3 Compounding Tools.",
+      "required_terms": [
+        "Stage",
+        "Routing",
+        "Oracle",
+        "Sidecar"
+      ],
+      "sculta_fixture": "fixtures/gate1/sculta/exec_06_roadmap_milestones.typ",
+      "html_fixture": "fixtures/gate1/html/exec_06_roadmap_milestones.html",
+      "pptx_fixture": "fixtures/gate1/pptx/exec_06_roadmap_milestones.py"
+    },
+    {
+      "id": "data_01_benchmark_2col",
+      "category": "Data & Comparison Decks",
+      "format": "deck-16x9",
+      "theme": "slate-light",
+      "min_pages": 1,
+      "min_font_pt": 11.0,
+      "prompt": "Create a 1-slide 16:9 two-column benchmark comparison covering compile latency, peak RSS memory, and token efficiency.",
+      "required_terms": [
+        "Latency",
+        "RSS",
+        "Tokens",
+        "Speedup"
+      ],
+      "sculta_fixture": "fixtures/gate1/sculta/data_01_benchmark_2col.typ",
+      "html_fixture": "fixtures/gate1/html/data_01_benchmark_2col.html",
+      "pptx_fixture": "fixtures/gate1/pptx/data_01_benchmark_2col.py"
+    },
+    {
+      "id": "data_02_svg_chart_report",
+      "category": "Data & Comparison Decks",
+      "format": "deck-16x9",
+      "theme": "slate-light",
+      "min_pages": 2,
+      "min_font_pt": 11.0,
+      "prompt": "Create a 2-slide 16:9 data report embedding an external SVG chart with sidecar verification and pipeline architecture diagram.",
+      "required_terms": [
+        "Chart",
+        "Sidecar",
+        "Diagram",
+        "Throughput"
+      ],
+      "sculta_fixture": "fixtures/gate1/sculta/data_02_svg_chart_report.typ",
+      "html_fixture": "fixtures/gate1/html/data_02_svg_chart_report.html",
+      "pptx_fixture": "fixtures/gate1/pptx/data_02_svg_chart_report.py"
+    },
+    {
+      "id": "data_03_pricing_matrix",
+      "category": "Data & Comparison Decks",
+      "format": "deck-16x9",
+      "theme": "slate-light",
+      "min_pages": 2,
+      "min_font_pt": 11.0,
+      "prompt": "Create a 2-slide pricing and SLA tier matrix deck comparing Open Source, Team, Enterprise, and Dedicated plans.",
+      "required_terms": [
+        "Open",
+        "Enterprise",
+        "SLA",
+        "License"
+      ],
+      "sculta_fixture": "fixtures/gate1/sculta/data_03_pricing_matrix.typ",
+      "html_fixture": "fixtures/gate1/html/data_03_pricing_matrix.html",
+      "pptx_fixture": "fixtures/gate1/pptx/data_03_pricing_matrix.py"
+    },
+    {
+      "id": "data_04_ab_experiment",
+      "category": "Data & Comparison Decks",
+      "format": "deck-16x9",
+      "theme": "slate-light",
+      "min_pages": 2,
+      "min_font_pt": 11.0,
+      "prompt": "Create a 2-slide A/B experiment readout comparing control HTML synthesis against deterministic Frame-tree linting with a chart.",
+      "required_terms": [
+        "Control",
+        "Treatment",
+        "Defect",
+        "Delta"
+      ],
+      "sculta_fixture": "fixtures/gate1/sculta/data_04_ab_experiment.typ",
+      "html_fixture": "fixtures/gate1/html/data_04_ab_experiment.html",
+      "pptx_fixture": "fixtures/gate1/pptx/data_04_ab_experiment.py"
+    },
+    {
+      "id": "data_05_4x3_lab_briefing",
+      "category": "Data & Comparison Decks",
+      "format": "deck-4x3",
+      "theme": "slate-light",
+      "min_pages": 2,
+      "min_font_pt": 11.0,
+      "prompt": "Create a 2-slide 4:3 projector-aspect engineering lab briefing with measurement tables and calibration notes.",
+      "required_terms": [
+        "Projector",
+        "Calibration",
+        "Sample",
+        "Pass"
+      ],
+      "sculta_fixture": "fixtures/gate1/sculta/data_05_4x3_lab_briefing.typ",
+      "html_fixture": "fixtures/gate1/html/data_05_4x3_lab_briefing.html",
+      "pptx_fixture": "fixtures/gate1/pptx/data_05_4x3_lab_briefing.py"
+    },
+    {
+      "id": "brief_01_rfc_protocol",
+      "category": "Technical Briefs & Specs (Letter/A4)",
+      "format": "letter",
+      "theme": "slate-light",
+      "min_pages": 2,
+      "min_font_pt": 9.0,
+      "prompt": "Write a 2-page US Letter RFC specifying the 4-tool MCP protocol, standardized exit codes 0/1/2/3, and CoW rollback semantics.",
+      "required_terms": [
+        "RFC",
+        "eval",
+        "inspect",
+        "rollback"
+      ],
+      "sculta_fixture": "fixtures/gate1/sculta/brief_01_rfc_protocol.typ",
+      "html_fixture": "fixtures/gate1/html/brief_01_rfc_protocol.html",
+      "pptx_fixture": "fixtures/gate1/pptx/brief_01_rfc_protocol.py"
+    },
+    {
+      "id": "brief_02_hardware_bom",
+      "category": "Technical Briefs & Specs (Letter/A4)",
+      "format": "letter",
+      "theme": "slate-light",
+      "min_pages": 2,
+      "min_font_pt": 9.0,
+      "prompt": "Write a 2-page US Letter hardware Bill of Materials (BOM) and enclosure assembly brief including an architecture diagram.",
+      "required_terms": [
+        "BOM",
+        "Enclosure",
+        "USB",
+        "Torque"
+      ],
+      "sculta_fixture": "fixtures/gate1/sculta/brief_02_hardware_bom.typ",
+      "html_fixture": "fixtures/gate1/html/brief_02_hardware_bom.html",
+      "pptx_fixture": "fixtures/gate1/pptx/brief_02_hardware_bom.py"
+    },
+    {
+      "id": "brief_03_incident_postmortem",
+      "category": "Technical Briefs & Specs (Letter/A4)",
+      "format": "a4",
+      "theme": "slate-light",
+      "min_pages": 2,
+      "min_font_pt": 9.0,
+      "prompt": "Write a 2-page A4 blameless incident postmortem covering detection timeline, root cause, remediation actions, and verification guards.",
+      "required_terms": [
+        "Incident",
+        "Timeline",
+        "Root Cause",
+        "Remediation"
+      ],
+      "sculta_fixture": "fixtures/gate1/sculta/brief_03_incident_postmortem.typ",
+      "html_fixture": "fixtures/gate1/html/brief_03_incident_postmortem.html",
+      "pptx_fixture": "fixtures/gate1/pptx/brief_03_incident_postmortem.py"
+    },
+    {
+      "id": "brief_04_api_reference",
+      "category": "Technical Briefs & Specs (Letter/A4)",
+      "format": "letter",
+      "theme": "slate-light",
+      "min_pages": 2,
+      "min_font_pt": 9.0,
+      "prompt": "Write a 2-page US Letter CLI and MCP API reference sheet featuring `@sculta/doc:0.1.0` primitives and CLI subcommand flags.",
+      "required_terms": [
+        "CLI",
+        "final",
+        "checkpoint",
+        "JetBrains"
+      ],
+      "sculta_fixture": "fixtures/gate1/sculta/brief_04_api_reference.typ",
+      "html_fixture": "fixtures/gate1/html/brief_04_api_reference.html",
+      "pptx_fixture": "fixtures/gate1/pptx/brief_04_api_reference.py"
+    },
+    {
+      "id": "brief_05_security_audit",
+      "category": "Technical Briefs & Specs (Letter/A4)",
+      "format": "a4",
+      "theme": "slate-light",
+      "min_pages": 2,
+      "min_font_pt": 9.0,
+      "prompt": "Write a 2-page A4 security architecture audit brief covering sandbox containment, path traversal defense, and network lockout.",
+      "required_terms": [
+        "Security",
+        "Traversal",
+        "Sandbox",
+        "Verified"
+      ],
+      "sculta_fixture": "fixtures/gate1/sculta/brief_05_security_audit.typ",
+      "html_fixture": "fixtures/gate1/html/brief_05_security_audit.html",
+      "pptx_fixture": "fixtures/gate1/pptx/brief_05_security_audit.py"
+    },
+    {
+      "id": "poster_01_conference_a1",
+      "category": "Posters & One-Pagers",
+      "format": "poster-a1",
+      "theme": "slate-light",
+      "min_pages": 1,
+      "min_font_pt": 14.0,
+      "prompt": "Create a 1-page A1 conference research poster using a 3-column grid, 2 embedded SVG figures, metrics, and readable poster-scale typography (>=14pt).",
+      "required_terms": [
+        "Abstract",
+        "Methodology",
+        "Conclusion",
+        "A1"
+      ],
+      "sculta_fixture": "fixtures/gate1/sculta/poster_01_conference_a1.typ",
+      "html_fixture": "fixtures/gate1/html/poster_01_conference_a1.html",
+      "pptx_fixture": "fixtures/gate1/pptx/poster_01_conference_a1.py"
+    },
+    {
+      "id": "poster_02_arch_cheatsheet",
+      "category": "Posters & One-Pagers",
+      "format": "letter",
+      "theme": "slate-light",
+      "min_pages": 1,
+      "min_font_pt": 9.0,
+      "prompt": "Create a dense 1-page US Letter developer cheatsheet summarizing @sculta/doc primitives, format presets, and diagram layout.",
+      "required_terms": [
+        "Cheatsheet",
+        "doc-setup",
+        "figure-ref",
+        "slate-dark"
+      ],
+      "sculta_fixture": "fixtures/gate1/sculta/poster_02_arch_cheatsheet.typ",
+      "html_fixture": "fixtures/gate1/html/poster_02_arch_cheatsheet.html",
+      "pptx_fixture": "fixtures/gate1/pptx/poster_02_arch_cheatsheet.py"
+    },
+    {
+      "id": "poster_03_kpi_dashboard",
+      "category": "Posters & One-Pagers",
+      "format": "deck-16x9",
+      "theme": "slate-dark",
+      "min_pages": 1,
+      "min_font_pt": 11.0,
+      "prompt": "Create a dense 1-page dark-theme 16:9 executive KPI wall displaying 6 metrics and an operational health table.",
+      "required_terms": [
+        "Uptime",
+        "Throughput",
+        "Latency",
+        "Errors"
+      ],
+      "sculta_fixture": "fixtures/gate1/sculta/poster_03_kpi_dashboard.typ",
+      "html_fixture": "fixtures/gate1/html/poster_03_kpi_dashboard.html",
+      "pptx_fixture": "fixtures/gate1/pptx/poster_03_kpi_dashboard.py"
+    },
+    {
+      "id": "poster_04_release_onepager",
+      "category": "Posters & One-Pagers",
+      "format": "a4",
+      "theme": "slate-light",
+      "min_pages": 1,
+      "min_font_pt": 9.0,
+      "prompt": "Create a finalized, version-locked 1-page A4 release attestation one-pager (version 1.0.0, status final, date 2026-12-17).",
+      "required_terms": [
+        "Release",
+        "Attestation",
+        "1.0.0",
+        "2026-12-17"
+      ],
+      "sculta_fixture": "fixtures/gate1/sculta/poster_04_release_onepager.typ",
+      "html_fixture": "fixtures/gate1/html/poster_04_release_onepager.html",
+      "pptx_fixture": "fixtures/gate1/pptx/poster_04_release_onepager.py"
+    }
+  ]
+}

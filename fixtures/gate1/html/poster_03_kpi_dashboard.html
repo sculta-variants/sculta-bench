@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>poster_03_kpi_dashboard</title>
+<style>
+  @page { size: 960.0pt 540.0pt; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #0f172a; color: #f8fafc; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 11.0pt; line-height: 1.72; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .page { width: 960.0pt; height: 540.0pt; padding: 36pt; background: #0f172a; page-break-after: always; overflow: hidden; display: flex; flex-direction: column; }
+  .page:last-child { page-break-after: auto; }
+  .section-page { justify-content: center; }
+  .section-bar { border-left: 4pt solid #60a5fa; padding-left: 16pt; }
+  .section-bar h1 { font-size: 30pt; line-height: 1.35; margin: 0 0 14pt 0; }
+  .kicker { font-size: 11pt; line-height: 1.4; font-weight: 700; color: #60a5fa; letter-spacing: 0.08em; margin-bottom: 8pt; }
+  .slide-title { font-size: 22pt; line-height: 1.4; margin: 0 0 12pt 0; }
+  .doc-title { font-size: 18pt; line-height: 1.4; margin: 0 0 10pt 0; }
+  .summary { margin: 0 0 14pt 0; font-size: 10.5pt; line-height: 1.72; }
+  .divider { border: 0; border-top: 0.75pt solid #334155; margin: 0 0 14pt 0; width: 100%; }
+  .stack { display: flex; flex-direction: column; gap: 14pt; }
+  .cols-55 { display: grid; grid-template-columns: 55% 1fr; gap: 18pt; }
+  .cols-58 { display: grid; grid-template-columns: 58% 1fr; gap: 18pt; }
+  .cols-50 { display: grid; grid-template-columns: 1fr 1fr; gap: 16pt; }
+  .cols-42 { display: grid; grid-template-columns: 42% 1fr; gap: 14pt; }
+  .cols-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14pt; }
+  .card { background: #1e293b; border: 0.75pt solid #334155; border-radius: 6pt; padding: 14pt; }
+  .card h3 { font-size: 13pt; line-height: 1.45; margin: 0 0 10pt 0; }
+  .card p { margin: 0; line-height: 1.72; }
+  .metric-val { font-size: 22pt; line-height: 1.35; font-weight: 700; color: #60a5fa; margin-bottom: 8pt; }
+  .muted { color: #cbd5e1; font-size: 11pt; line-height: 1.55; }
+  .subtitle { font-size: 14pt; line-height: 1.55; margin: 0; }
+  .callout { background: #1e3a5f; border: 0.5pt solid #334155; border-left-width: 3pt; border-radius: 4pt; padding: 12pt; line-height: 1.68; }
+  table { width: 100%; border-collapse: collapse; font-size: 11.0pt; line-height: 1.65; }
+  th, td { border: 0.5pt solid #334155; padding: 8pt; text-align: left; line-height: 1.65; }
+  th { background: #1e3a5f; font-weight: 700; }
+  tbody tr:nth-child(odd) { background: #1e293b; }
+  tbody tr:nth-child(even) { background: #0f172a; }
+  .figure-box { text-align: center; }
+  .figure-box img { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+  .caption { margin-top: 6pt; font-size: 10.5pt; color: #cbd5e1; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.95em; }
+</style>
+</head>
+<body>
+<section class="page">
+  <div class="kicker">OPERATIONS</div>
+  <h2 class="slide-title">Production Telemetry Wall</h2><hr class="divider"/>
+  <div class="stack">
+    <div class="cols-3">
+      <div class="card"><div class="metric-val">99.98%</div><div class="muted">Cluster Uptime</div></div>
+      <div class="card"><div class="metric-val">18,400/s</div><div class="muted">Peak Throughput</div></div>
+      <div class="card"><div class="metric-val">12.4 ms</div><div class="muted">Eval p50 Latency</div></div>
+    </div>
+    <table><thead><tr><th>Subsystem</th><th>Latency p95</th><th>Errors (24h)</th><th>Status</th></tr></thead><tbody>
+      <tr><td>Typst Host</td><td>24 ms</td><td>0</td><td>Nominal</td></tr>
+      <tr><td>Frame Linter</td><td>3 ms</td><td>0</td><td>Nominal</td></tr>
+      <tr><td>Sidecar Emitter</td><td>2 ms</td><td>0</td><td>Nominal</td></tr>
+    </tbody></table>
+    <div class="callout" style="border-left-color:#15803d">Zero critical Errors reported across all regional workers.</div>
+  </div>
+</section>
+</body>
+</html>

@@ -1,0 +1,38 @@
+{
+  "schema_version": "1.0",
+  "producer": {
+    "tool": "sculta-viz",
+    "version": "0.1.0",
+    "source_sha256": "96c7a248a207a7cdae6797090361fa52cb6abdf044282b7e9df48d913594a626"
+  },
+  "artifact_path": "metrics_bar.svg",
+  "format": "svg",
+  "units": "pt",
+  "bounds": {
+    "width": 480.0,
+    "height": 270.0,
+    "intrinsic_px": [
+      960,
+      540
+    ]
+  },
+  "semantic_anchors": {
+    "series_primary": {
+      "bbox": [
+        44.0,
+        42.0,
+        424.0,
+        80.0
+      ],
+      "center": [
+        234.0,
+        61.0
+      ]
+    }
+  },
+  "palette_tokens": {
+    "background": "#ffffff",
+    "primary_ink": "#0f172a",
+    "accent": "#1d4ed8"
+  }
+}
