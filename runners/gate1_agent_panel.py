@@ -1,18 +1,22 @@
 #!/usr/bin/env python3
-"""Multi-provider LLM transcript and blind-rubric Gate 1 evaluation aggregator.
+"""Multi-provider live agent panel driver, blind judge coordinator, and Gate 1 scorer.
 
-Evaluates Dimensions 3–7 from `docs/04-benchmark-methodology.md` across matched
-agent transcripts (`sculta-doc` vs. `chrome-html` vs. `python-pptx`), verifies every
-produced artifact externally (rejecting degenerate solutions automatically), and
-prints the Gate 1 Go/Iterate/Kill decision matrix.
+Orchestrates matched `sculta-doc` vs. `chrome-html` vs. `python-pptx` agent runs across
+three model families (`claude`, `codex`, `agy`), verifies every exported artifact using
+independent external oracles (`pdf_oracle.py` and `pptx_oracle.py`), renders unlabeled
+PNG contact sheets for blind non-author visual review, and computes the Gate 1
+Go/Iterate/Kill decision matrix across Dimensions 3–7.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
+import shutil
 import statistics
 import sys
+import tempfile
 from collections import defaultdict
 from pathlib import Path
 
@@ -21,14 +25,50 @@ sys.path.insert(0, str(ROOT))
 
 from oracles.pdf_oracle import grade_pdf  # noqa: E402
 from oracles.pptx_oracle import grade_pptx  # noqa: E402
+from runners.panel_media import build_blind_packages, render_artifact_contact_sheet  # noqa: E402
+from runners.panel_providers import (  # noqa: E402
+    DEFAULT_JUDGE_MODELS,
+    DEFAULT_PROVIDER_MODELS,
+    execute_provider_run,
+    resolve_tool_bins,
+    run_blind_judge,
+)
+
+TOOLS: tuple[str, ...] = ("sculta-doc", "chrome-html", "python-pptx")
+
+# Stratified 8-task subset (2 per category across all 5 formats, light/dark, SVG assets & version lock):
+STRATIFIED_8_TASK_IDS: list[str] = [
+    "exec_01_seed_pitch",
+    "exec_04_product_launch",
+    "data_02_svg_chart_report",
+    "data_05_4x3_lab_briefing",
+    "brief_01_rfc_protocol",
+    "brief_03_incident_postmortem",
+    "poster_01_conference_a1",
+    "poster_04_release_onepager",
+]
+
+SMOKE_3_TASK_IDS: list[str] = [
+    "exec_01_seed_pitch",
+    "data_02_svg_chart_report",
+    "brief_01_rfc_protocol",
+]
+
+
+def _atomic_write_json(path: Path, payload: dict | list) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
 
 
 def build_template_manifest(suite_path: Path, models: list[str]) -> dict:
+    """Legacy template manifest generator (preserved for compatibility)."""
     suite = json.loads(suite_path.read_text(encoding="utf-8"))
     runs = []
     for task in suite["tasks"]:
         for model in models:
-            for tool in ("sculta-doc", "chrome-html", "python-pptx"):
+            for tool in TOOLS:
                 runs.append(
                     {
                         "task_id": task["id"],
@@ -46,10 +86,546 @@ def build_template_manifest(suite_path: Path, models: list[str]) -> dict:
     return {"suite": suite["suite"], "runs": runs}
 
 
+def select_tasks(suite: dict, subset: str, explicit_tasks: list[str] | None = None) -> list[dict]:
+    all_tasks = {t["id"]: t for t in suite["tasks"]}
+    if explicit_tasks:
+        selected = []
+        for tid in explicit_tasks:
+            if tid not in all_tasks:
+                raise ValueError(f"unknown task id `{tid}` in --tasks")
+            selected.append(all_tasks[tid])
+        return selected
+    if subset == "full-20":
+        return list(suite["tasks"])
+    if subset == "smoke-3":
+        return [all_tasks[tid] for tid in SMOKE_3_TASK_IDS if tid in all_tasks]
+    if subset == "stratified-8":
+        return [all_tasks[tid] for tid in STRATIFIED_8_TASK_IDS if tid in all_tasks]
+    raise ValueError(f"unsupported subset `{subset}`")
+
+
+def build_panel_manifest(
+    *,
+    suite_path: Path,
+    subset: str = "stratified-8",
+    explicit_tasks: list[str] | None = None,
+    providers: list[str] | None = None,
+    provider_models: dict[str, str] | None = None,
+) -> dict:
+    """Builds an initialized, resumable Gate 1 multi-provider agent panel manifest."""
+    suite = json.loads(suite_path.read_text(encoding="utf-8"))
+    selected_tasks = select_tasks(suite, subset, explicit_tasks=explicit_tasks)
+    provs = list(providers or ["claude", "codex", "agy"])
+    models_map = dict(DEFAULT_PROVIDER_MODELS)
+    if provider_models:
+        models_map.update(provider_models)
+
+    runs: list[dict] = []
+    for task in selected_tasks:
+        for provider in provs:
+            if provider not in models_map:
+                raise ValueError(f"no model configured for provider `{provider}`")
+            model = models_map[provider]
+            for tool in TOOLS:
+                run_key = f"{task['id']}__{provider}__{tool}"
+                runs.append(
+                    {
+                        "run_key": run_key,
+                        "task_id": task["id"],
+                        "category": task["category"],
+                        "provider": provider,
+                        "model": model,
+                        "tool": tool,
+                        "status": "pending",
+                        "completion_tokens": 0,
+                        "input_tokens": 0,
+                        "tokens_estimated": False,
+                        "turns": 0,
+                        "build_calls": 0,
+                        "repair_turns": 0,
+                        "cost_usd": 0.0,
+                        "cost_estimated": False,
+                        "wall_ms": 0.0,
+                        "artifact_path": "",
+                        "contact_sheet_png": "",
+                        "render_backend": "",
+                        "oracle_passed": False,
+                        "oracle_verdict": None,
+                        "blind_scores": [],
+                        "blind_details": [],
+                        "degenerate": False,
+                        "guardrail_errors": [],
+                        "error": None,
+                    }
+                )
+
+    return {
+        "suite": suite["suite"],
+        "suite_path": str(suite_path.resolve()),
+        "subset": subset,
+        "providers": provs,
+        "provider_models": {p: models_map[p] for p in provs},
+        "tasks": [
+            {
+                "id": t["id"],
+                "category": t["category"],
+                "format": t["format"],
+                "theme": t.get("theme", "slate-light"),
+                "min_pages": t["min_pages"],
+                "min_font_pt": t["min_font_pt"],
+                "prompt": t["prompt"],
+                "required_terms": t["required_terms"],
+            }
+            for t in selected_tasks
+        ],
+        "runs": runs,
+    }
+
+
+def _find_deliverable(workdir: Path, tool: str) -> Path | None:
+    expected_ext = ".pptx" if tool == "python-pptx" else ".pdf"
+    primary = workdir / f"output{expected_ext}"
+    if primary.is_file() and primary.stat().st_size > 0:
+        return primary
+    candidates = [
+        p
+        for p in workdir.glob(f"*{expected_ext}")
+        if p.is_file() and p.stat().st_size > 0 and not p.name.startswith("page")
+    ]
+    if not candidates:
+        return None
+    candidates.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+    return candidates[0]
+
+
+def _copy_sandbox_outputs(sandbox: Path, dest_dir: Path) -> None:
+    if dest_dir.exists():
+        shutil.rmtree(dest_dir)
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    for item in sandbox.iterdir():
+        if item.name in (".chrome-profile", "assets"):
+            continue
+        if item.is_file():
+            shutil.copy2(item, dest_dir / item.name)
+
+
+def run_panel_entries(
+    *,
+    manifest_path: Path,
+    providers: list[str] | None = None,
+    tasks: list[str] | None = None,
+    tools: list[str] | None = None,
+    timeout_sec: int = 300,
+    codex_sandbox: str = "bypass",
+    sculta_bin: Path | None = None,
+    chrome_bin: Path | None = None,
+    pptx_py: Path | None = None,
+    rerun_failed: bool = False,
+    force: bool = False,
+    dry_run: bool = False,
+    keep_sandbox: bool = False,
+) -> dict:
+    """Executes filtered pending/retry entries in isolated `/tmp` sandboxes."""
+    manifest_path = manifest_path.resolve()
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    panel_dir = manifest_path.parent
+    transcripts_dir = panel_dir / "transcripts"
+    artifacts_root = panel_dir / "artifacts"
+    renders_root = panel_dir / "renders"
+    logs_root = panel_dir / "logs"
+    assets_src = ROOT / "fixtures" / "gate1" / "assets"
+    bins = resolve_tool_bins(ROOT, sculta_bin=sculta_bin, chrome_bin=chrome_bin, pptx_py=pptx_py)
+
+    tasks_by_id = {t["id"]: t for t in manifest["tasks"]}
+    prov_filter = set(providers) if providers else None
+    task_filter = set(tasks) if tasks else None
+    tool_filter = set(tools) if tools else None
+
+    executed = 0
+    skipped = 0
+    dry_commands: list[dict] = []
+
+    for rec in manifest["runs"]:
+        if prov_filter and rec["provider"] not in prov_filter:
+            continue
+        if task_filter and rec["task_id"] not in task_filter:
+            continue
+        if tool_filter and rec["tool"] not in tool_filter:
+            continue
+
+        status = rec.get("status", "pending")
+        should_skip = False
+        if not force:
+            if status == "completed":
+                should_skip = True
+            elif status in ("failed", "error") and not rerun_failed:
+                should_skip = True
+        if should_skip and not dry_run:
+            skipped += 1
+            continue
+
+        run_key = rec["run_key"]
+        task = tasks_by_id[rec["task_id"]]
+        sandbox = (
+            Path(tempfile.gettempdir())
+            / "sculta_gate1_panel"
+            / panel_dir.name
+            / run_key
+        )
+        if sandbox.exists():
+            shutil.rmtree(sandbox)
+        sandbox.mkdir(parents=True, exist_ok=True)
+        if assets_src.is_dir():
+            shutil.copytree(assets_src, sandbox / "assets")
+
+        meta_dir = logs_root / run_key
+        exec_res = execute_provider_run(
+            provider=rec["provider"],
+            model=rec["model"],
+            tool=rec["tool"],
+            task=task,
+            workdir=sandbox,
+            meta_dir=meta_dir,
+            bins=bins,
+            timeout_sec=timeout_sec,
+            codex_sandbox=codex_sandbox,
+            dry_run=dry_run,
+        )
+
+        if dry_run:
+            dry_commands.append({"run_key": run_key, "command": exec_res["command"]})
+            if sandbox.exists() and not keep_sandbox:
+                shutil.rmtree(sandbox)
+            continue
+
+        executed += 1
+        parsed = exec_res["parsed"]
+        saved_dir = artifacts_root / run_key
+        _copy_sandbox_outputs(sandbox, saved_dir)
+        deliverable = _find_deliverable(sandbox, rec["tool"])
+
+        saved_artifact: Path | None = None
+        if deliverable is not None:
+            saved_artifact = saved_dir / deliverable.name
+            if not saved_artifact.is_file():
+                shutil.copy2(deliverable, saved_artifact)
+
+        if saved_artifact is None:
+            oracle_verdict = {
+                "ok": False,
+                "errors": [
+                    {
+                        "code": "MISSING_ARTIFACT",
+                        "message": f"agent produced no output artifact (rc={exec_res['exit_code']})",
+                    }
+                ],
+                "warnings": [],
+            }
+            oracle_ok = False
+            render_res = {"ok": False, "png_path": "", "render_backend": ""}
+        else:
+            if rec["tool"] == "python-pptx":
+                oracle_verdict = grade_pptx(
+                    saved_artifact,
+                    min_pages=task["min_pages"],
+                    required_terms=task["required_terms"],
+                    min_font_pt=task["min_font_pt"],
+                )
+            else:
+                oracle_verdict = grade_pdf(
+                    saved_artifact,
+                    min_pages=task["min_pages"],
+                    required_terms=task["required_terms"],
+                    min_font_pt=task["min_font_pt"],
+                    check_pixels=True,
+                )
+            oracle_ok = bool(oracle_verdict["ok"])
+            render_out = renders_root / f"{run_key}.png"
+            try:
+                render_res = render_artifact_contact_sheet(
+                    saved_artifact, rec["tool"], render_out
+                )
+            except Exception as exc:  # noqa: BLE001
+                render_res = {"ok": False, "png_path": "", "render_backend": "", "error": str(exc)}
+
+        if sandbox.exists() and not keep_sandbox:
+            shutil.rmtree(sandbox)
+
+        guardrails = list(parsed.get("guardrail_errors") or [])
+        degenerate = bool(guardrails)
+        if exec_res.get("timed_out"):
+            run_status = "error"
+            err_msg = f"timeout after {timeout_sec}s"
+        elif saved_artifact is None or (exec_res["exit_code"] != 0 and parsed.get("is_error")):
+            run_status = "failed"
+            err_msg = f"exit={exec_res['exit_code']}"
+        else:
+            run_status = "completed"
+            err_msg = None
+
+        rec.update(
+            {
+                "status": run_status,
+                "completion_tokens": int(parsed.get("completion_tokens") or 0),
+                "input_tokens": int(parsed.get("input_tokens") or 0),
+                "tokens_estimated": bool(parsed.get("tokens_estimated", False)),
+                "turns": int(parsed.get("turns") or 0),
+                "build_calls": int(parsed.get("build_calls") or 0),
+                "repair_turns": int(parsed.get("repair_turns") or 0),
+                "cost_usd": float(parsed.get("cost_usd") or 0.0),
+                "cost_estimated": bool(parsed.get("cost_estimated", False)),
+                "wall_ms": float(exec_res.get("wall_ms") or 0.0),
+                "artifact_path": str(saved_artifact.resolve()) if saved_artifact else "",
+                "contact_sheet_png": str(render_res.get("png_path") or ""),
+                "render_backend": str(render_res.get("render_backend") or ""),
+                "oracle_passed": oracle_ok and not degenerate,
+                "oracle_verdict": oracle_verdict,
+                "degenerate": degenerate,
+                "guardrail_errors": guardrails,
+                "error": err_msg,
+            }
+        )
+
+        transcript_record = {
+            k: rec[k]
+            for k in (
+                "run_key",
+                "task_id",
+                "category",
+                "provider",
+                "model",
+                "tool",
+                "status",
+                "completion_tokens",
+                "input_tokens",
+                "tokens_estimated",
+                "turns",
+                "build_calls",
+                "repair_turns",
+                "cost_usd",
+                "cost_estimated",
+                "wall_ms",
+                "artifact_path",
+                "contact_sheet_png",
+                "render_backend",
+                "oracle_passed",
+                "blind_scores",
+                "blind_details",
+                "degenerate",
+                "guardrail_errors",
+                "error",
+            )
+        }
+        _atomic_write_json(transcripts_dir / f"{run_key}.json", transcript_record)
+        _atomic_write_json(manifest_path, manifest)
+
+        print(
+            f"[{run_status.upper()}] {run_key}: tokens={rec['completion_tokens']}, "
+            f"turns={rec['turns']}, repair={rec['repair_turns']}, oracle={rec['oracle_passed']}"
+        )
+
+    return {
+        "manifest_path": str(manifest_path),
+        "executed": executed,
+        "skipped": skipped,
+        "dry_run": dry_run,
+        "dry_commands": dry_commands,
+    }
+
+
+def run_judge_phase(
+    *,
+    manifest_path: Path,
+    judge_mode: str = "cross-provider",
+    judges: list[str] | None = None,
+    judge_models: dict[str, str] | None = None,
+    providers: list[str] | None = None,
+    tasks: list[str] | None = None,
+    timeout_sec: int = 120,
+    apply_scores_path: Path | None = None,
+    force: bool = False,
+    dry_run: bool = False,
+) -> dict:
+    """Builds blind A/B/C PNG packages and runs non-author vision judges."""
+    manifest_path = manifest_path.resolve()
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    panel_dir = manifest_path.parent
+    blind_dir = panel_dir / "blind"
+    transcripts_dir = panel_dir / "transcripts"
+    key_path = build_blind_packages(manifest, blind_dir)
+    key_data = json.loads(key_path.read_text(encoding="utf-8"))
+
+    run_by_key = {r["run_key"]: r for r in manifest["runs"]}
+
+    if apply_scores_path is not None:
+        ext_scores = json.loads(apply_scores_path.read_text(encoding="utf-8"))
+        applied = 0
+        for pkg in key_data["packages"]:
+            pkg_id = pkg["package_id"]
+            if pkg_id not in ext_scores:
+                continue
+            pkg_entry = ext_scores[pkg_id]
+            for label, tool in pkg["labels"].items():
+                if label not in pkg_entry:
+                    continue
+                val = pkg_entry[label]
+                overall = float(val["overall"] if isinstance(val, dict) else val)
+                rk = f"{pkg['task_id']}__{pkg['author_provider']}__{tool}"
+                rec = run_by_key.get(rk)
+                if rec is not None:
+                    rec.setdefault("blind_scores", []).append(overall)
+                    rec.setdefault("blind_details", []).append(
+                        {"judge_provider": "human", "label": label, "score": val}
+                    )
+                    applied += 1
+                    tpath = transcripts_dir / f"{rk}.json"
+                    if tpath.is_file():
+                        _atomic_write_json(tpath, rec)
+        _atomic_write_json(manifest_path, manifest)
+        return {"blind_key": str(key_path), "applied_human_scores": applied}
+
+    if judge_mode == "export-only":
+        return {
+            "judge_mode": "export-only",
+            "blind_key": str(key_path),
+            "review_sheet": str(blind_dir / "review_sheet.html"),
+            "packages": len(key_data["packages"]),
+            "skipped": len(key_data["skipped"]),
+        }
+
+    judge_pool = list(judges or manifest.get("providers") or ["claude", "codex", "agy"])
+    models_map = dict(DEFAULT_JUDGE_MODELS)
+    models_map.update(manifest.get("provider_models") or {})
+    if judge_models:
+        models_map.update(judge_models)
+
+    prov_filter = set(providers) if providers else None
+    task_filter = set(tasks) if tasks else None
+    results_path = blind_dir / "blind_results.json"
+    existing_results: dict = (
+        json.loads(results_path.read_text(encoding="utf-8"))
+        if results_path.is_file()
+        else {"packages": {}}
+    )
+
+    judged_count = 0
+    dry_commands: list[dict] = []
+
+    for pkg in key_data["packages"]:
+        if prov_filter and pkg["author_provider"] not in prov_filter:
+            continue
+        if task_filter and pkg["task_id"] not in task_filter:
+            continue
+
+        pkg_id = pkg["package_id"]
+        pkg_res = existing_results["packages"].setdefault(pkg_id, {"author_provider": pkg["author_provider"], "judges": {}})
+        cand_imgs = {lbl: Path(p) for lbl, p in pkg["candidate_paths"].items()}
+        eligible_judges = [j for j in judge_pool if j != pkg["author_provider"]]
+
+        if force:
+            for lbl, tool in pkg["labels"].items():
+                rk = f"{pkg['task_id']}__{pkg['author_provider']}__{tool}"
+                if rk in run_by_key:
+                    run_by_key[rk]["blind_scores"] = []
+                    run_by_key[rk]["blind_details"] = []
+
+        for j_prov in eligible_judges:
+            if not force and not dry_run and j_prov in pkg_res["judges"]:
+                continue
+            j_model = models_map[j_prov]
+            res = run_blind_judge(
+                judge_provider=j_prov,
+                judge_model=j_model,
+                author_provider=pkg["author_provider"],
+                candidate_images=cand_imgs,
+                task=pkg,
+                timeout_sec=timeout_sec,
+                dry_run=dry_run,
+            )
+            if dry_run:
+                dry_commands.append(
+                    {"package_id": pkg_id, "judge_provider": j_prov, "command": res["command"]}
+                )
+                continue
+
+            verdict = res["verdict"]
+            pkg_res["judges"][j_prov] = {
+                "judge_model": j_model,
+                "verdict": verdict,
+            }
+            judged_count += 1
+
+            # Map anonymized A/B/C scores back onto tool transcripts cleanly
+            cands = verdict.get("candidates") or {}
+            for lbl, tool in pkg["labels"].items():
+                if lbl not in cands:
+                    continue
+                cscore = cands[lbl]
+                overall = float(cscore.get("overall", 0.0))
+                rk = f"{pkg['task_id']}__{pkg['author_provider']}__{tool}"
+                rec = run_by_key.get(rk)
+                if rec is not None:
+                    # Replace existing score from same judge if forcing/updating
+                    rec["blind_details"] = [
+                        d for d in rec.get("blind_details", []) if d.get("judge_provider") != j_prov
+                    ]
+                    rec["blind_details"].append(
+                        {
+                            "judge_provider": j_prov,
+                            "judge_model": j_model,
+                            "label": lbl,
+                            **cscore,
+                        }
+                    )
+                    rec["blind_scores"] = [float(d["overall"]) for d in rec["blind_details"]]
+                    tpath = transcripts_dir / f"{rk}.json"
+                    if tpath.is_file():
+                        _atomic_write_json(tpath, rec)
+
+            _atomic_write_json(results_path, existing_results)
+            _atomic_write_json(manifest_path, manifest)
+
+    return {
+        "judge_mode": judge_mode,
+        "blind_key": str(key_path),
+        "review_sheet": str(blind_dir / "review_sheet.html"),
+        "blind_results": str(results_path),
+        "judgements_recorded": judged_count,
+        "dry_run": dry_run,
+        "dry_commands": dry_commands,
+    }
+
+
+def _summarize_group(items: list[dict]) -> dict:
+    passes = [x for x in items if x["verified_pass"]]
+    pass_rate = (len(passes) / len(items)) * 100.0 if items else 0.0
+    tokens = [float(x["completion_tokens"]) for x in items if float(x.get("completion_tokens", 0)) > 0]
+    turns = [float(x["turns"]) for x in items if float(x.get("turns", 0)) > 0]
+    repairs = [float(x.get("repair_turns", 0)) for x in items]
+    all_scores = [float(s) for x in items for s in x.get("blind_scores", [])]
+    total_cost = sum(float(x.get("cost_usd", 0.0)) for x in items)
+    degen = sum(1 for x in items if x.get("degenerate"))
+
+    return {
+        "runs": len(items),
+        "verified_passes": len(passes),
+        "pass_rate_pct": round(pass_rate, 2),
+        "degenerate_runs": degen,
+        "mean_completion_tokens": round(statistics.mean(tokens), 1) if tokens else 0.0,
+        "mean_turns": round(statistics.mean(turns), 2) if turns else 0.0,
+        "mean_repair_turns": round(statistics.mean(repairs), 2) if repairs else 0.0,
+        "mean_blind_score": round(statistics.mean(all_scores), 2) if all_scores else None,
+        "cost_per_passing_artifact_usd": (
+            round(total_cost / len(passes), 4) if passes else None
+        ),
+    }
+
+
 def aggregate_agent_panel(
     suite_path: Path,
     transcripts_dir: Path,
     verify_artifacts: bool = True,
+    systems_report_path: Path | None = None,
 ) -> dict:
     """Loads transcript JSON records and grades Gate 1 LLM agent dimensions 3–7."""
     suite = json.loads(suite_path.read_text(encoding="utf-8"))
@@ -66,6 +642,9 @@ def aggregate_agent_panel(
             records.append(payload)
 
     by_tool: dict[str, list[dict]] = defaultdict(list)
+    by_provider_tool: dict[str, dict[str, list[dict]]] = defaultdict(lambda: defaultdict(list))
+    by_category_tool: dict[str, dict[str, list[dict]]] = defaultdict(lambda: defaultdict(list))
+
     for rec in records:
         tid = rec["task_id"]
         if tid not in tasks_by_id:
@@ -98,56 +677,87 @@ def aggregate_agent_panel(
 
         enriched = dict(rec)
         enriched["verified_pass"] = oracle_ok and not degenerate
-        by_tool[rec["tool"]].append(enriched)
+        tool_name = rec["tool"]
+        by_tool[tool_name].append(enriched)
+        prov_key = str(rec.get("provider") or rec.get("model") or "unknown")
+        by_provider_tool[prov_key][tool_name].append(enriched)
+        by_category_tool[task["category"]][tool_name].append(enriched)
 
-    summary_by_tool: dict[str, dict] = {}
-    for tool, items in by_tool.items():
-        passes = [x for x in items if x["verified_pass"]]
-        pass_rate = (len(passes) / len(items)) * 100.0 if items else 0.0
-        tokens = [float(x["completion_tokens"]) for x in items if x["completion_tokens"] > 0]
-        turns = [float(x["turns"]) for x in items if x["turns"] > 0]
-        repairs = [float(x.get("repair_turns", 0)) for x in items]
-        all_scores = [float(s) for x in items for s in x.get("blind_scores", [])]
-        total_cost = sum(float(x.get("cost_usd", 0.0)) for x in items)
+    summary_by_tool = {tool: _summarize_group(items) for tool, items in by_tool.items()}
+    summary_by_provider = {
+        prov: {tool: _summarize_group(items) for tool, items in tmap.items()}
+        for prov, tmap in sorted(by_provider_tool.items())
+    }
+    summary_by_category = {
+        cat: {tool: _summarize_group(items) for tool, items in tmap.items()}
+        for cat, tmap in sorted(by_category_tool.items())
+    }
 
-        summary_by_tool[tool] = {
-            "runs": len(items),
-            "verified_passes": len(passes),
-            "pass_rate_pct": round(pass_rate, 2),
-            "mean_completion_tokens": round(statistics.mean(tokens), 1) if tokens else 0.0,
-            "mean_turns": round(statistics.mean(turns), 2) if turns else 0.0,
-            "mean_repair_turns": round(statistics.mean(repairs), 2) if repairs else 0.0,
-            "mean_blind_score": round(statistics.mean(all_scores), 2) if all_scores else None,
-            "cost_per_passing_artifact_usd": (
-                round(total_cost / len(passes), 4) if passes else None
-            ),
-        }
-
+    tok_reduction: dict[str, float] = {}
     gate_status = "PENDING_TRANSCRIPTS"
+    blind_gate_passed: bool | None = None
+
     if "sculta-doc" in summary_by_tool:
         sd = summary_by_tool["sculta-doc"]
         tok_ratios = []
         for base in ("chrome-html", "python-pptx"):
             if base in summary_by_tool and sd["mean_completion_tokens"] > 0:
-                tok_ratios.append(
-                    summary_by_tool[base]["mean_completion_tokens"] / sd["mean_completion_tokens"]
+                ratio = round(
+                    summary_by_tool[base]["mean_completion_tokens"] / sd["mean_completion_tokens"],
+                    2,
                 )
+                tok_reduction[f"vs_{base}"] = ratio
+                tok_ratios.append(ratio)
+
         min_tok_reduction = min(tok_ratios) if tok_ratios else 0.0
-        if sd["pass_rate_pct"] >= 95.0 and min_tok_reduction >= 2.0:
+        base_blinds = [
+            summary_by_tool[b]["mean_blind_score"]
+            for b in ("chrome-html", "python-pptx")
+            if b in summary_by_tool and summary_by_tool[b]["mean_blind_score"] is not None
+        ]
+        if sd["mean_blind_score"] is not None and base_blinds:
+            blind_gate_passed = sd["mean_blind_score"] >= max(base_blinds)
+
+        if sd["pass_rate_pct"] >= 95.0 and min_tok_reduction >= 2.0 and (blind_gate_passed is not False):
             gate_status = "GO"
         elif sd["pass_rate_pct"] < 80.0:
             gate_status = "KILL_OR_PIVOT"
         else:
             gate_status = "ITERATE"
 
-    return {
+    result: dict = {
         "suite": suite["suite"],
         "gate_status": gate_status,
+        "completion_token_reduction": tok_reduction,
+        "blind_gate_passed": blind_gate_passed,
         "tools": summary_by_tool,
+        "by_provider": summary_by_provider,
+        "by_category": summary_by_category,
     }
 
+    if systems_report_path is not None and systems_report_path.is_file():
+        sys_rep = json.loads(systems_report_path.read_text(encoding="utf-8"))
+        sys_summary = sys_rep.get("summary") or {}
+        sys_speedup = (sys_summary.get("ratios") or {}).get("warm_speedup_vs_chrome_pdf_plus_png", 0.0)
+        sys_pass = (sys_summary.get("sculta_doc") or {}).get("oracle_pass_rate_pct", 0.0)
+        systems_ok = sys_speedup >= 50.0 and sys_pass >= 95.0
+        result["systems_benchmark"] = {
+            "report_path": str(systems_report_path),
+            "warm_speedup_vs_chrome_pdf_plus_png": sys_speedup,
+            "sculta_oracle_pass_rate_pct": sys_pass,
+            "systems_gate_passed": systems_ok,
+        }
+        if systems_ok and gate_status == "GO":
+            result["overall_gate1_status"] = "GO"
+        elif gate_status == "KILL_OR_PIVOT" or not systems_ok:
+            result["overall_gate1_status"] = "ITERATE" if gate_status != "KILL_OR_PIVOT" else "KILL_OR_PIVOT"
+        else:
+            result["overall_gate1_status"] = gate_status
 
-def main(argv: list[str] | None = None) -> int:
+    return result
+
+
+def _legacy_main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Gate 1 multi-provider agent transcript evaluator.")
     parser.add_argument("--suite", type=Path, default=ROOT / "suites" / "gate1_doc_20.json")
     parser.add_argument("--transcripts", type=Path, default=None)
@@ -178,6 +788,176 @@ def main(argv: list[str] | None = None) -> int:
         args.out.write_text(rendered, encoding="utf-8")
     print(rendered)
     return 0 if report["gate_status"] in ("GO", "ITERATE") else 3
+
+
+def main(argv: list[str] | None = None) -> int:
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    subcommands = {"init", "run", "judge", "score"}
+    if raw_argv and raw_argv[0] not in subcommands and not raw_argv[0] in ("-h", "--help"):
+        return _legacy_main(raw_argv)
+
+    parser = argparse.ArgumentParser(
+        description="Gate 1 multi-provider live agent panel driver, blind judge, and scorer."
+    )
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    # init
+    p_init = sub.add_parser("init", help="Initialize a resumable Gate 1 panel manifest JSON.")
+    p_init.add_argument("--suite", type=Path, default=ROOT / "suites" / "gate1_doc_20.json")
+    p_init.add_argument(
+        "--subset",
+        choices=("stratified-8", "full-20", "smoke-3"),
+        default="stratified-8",
+    )
+    p_init.add_argument("--tasks", nargs="+", default=None)
+    p_init.add_argument("--providers", nargs="+", default=["claude", "codex", "agy"])
+    p_init.add_argument("--claude-model", default=DEFAULT_PROVIDER_MODELS["claude"])
+    p_init.add_argument("--codex-model", default=DEFAULT_PROVIDER_MODELS["codex"])
+    p_init.add_argument("--agy-model", default=DEFAULT_PROVIDER_MODELS["agy"])
+    p_init.add_argument(
+        "--out",
+        type=Path,
+        default=ROOT / "runs" / "gate1_panel" / "manifest.json",
+    )
+
+    # run
+    p_run = sub.add_parser("run", help="Execute pending panel runs in isolated /tmp sandboxes.")
+    p_run.add_argument("--manifest", type=Path, required=True)
+    p_run.add_argument("--provider", nargs="+", default=None)
+    p_run.add_argument("--task", nargs="+", default=None)
+    p_run.add_argument("--tool", nargs="+", default=None)
+    p_run.add_argument("--timeout-sec", type=int, default=300)
+    p_run.add_argument(
+        "--codex-sandbox",
+        choices=("bypass", "workspace-write", "danger-full-access"),
+        default="bypass",
+    )
+    p_run.add_argument("--sculta-bin", type=Path, default=None)
+    p_run.add_argument("--chrome-bin", type=Path, default=None)
+    p_run.add_argument("--pptx-py", type=Path, default=None)
+    p_run.add_argument("--rerun-failed", action="store_true")
+    p_run.add_argument("--force", action="store_true")
+    p_run.add_argument("--dry-run", action="store_true")
+    p_run.add_argument("--keep-sandbox", action="store_true")
+
+    # judge
+    p_judge = sub.add_parser("judge", help="Build blind A/B/C PNG packages and run non-author judges.")
+    p_judge.add_argument("--manifest", type=Path, required=True)
+    p_judge.add_argument(
+        "--judge-mode",
+        choices=("cross-provider", "export-only"),
+        default="cross-provider",
+    )
+    p_judge.add_argument("--judges", nargs="+", default=None)
+    p_judge.add_argument("--claude-judge-model", default=None)
+    p_judge.add_argument("--codex-judge-model", default=None)
+    p_judge.add_argument("--agy-judge-model", default=None)
+    p_judge.add_argument("--provider", nargs="+", default=None)
+    p_judge.add_argument("--task", nargs="+", default=None)
+    p_judge.add_argument("--timeout-sec", type=int, default=120)
+    p_judge.add_argument("--apply-scores", type=Path, default=None)
+    p_judge.add_argument("--force", action="store_true")
+    p_judge.add_argument("--dry-run", action="store_true")
+
+    # score
+    p_score = sub.add_parser("score", help="Aggregate verified transcripts into Gate 1 Go/Iterate/Kill report.")
+    p_score.add_argument("--manifest", type=Path, default=None)
+    p_score.add_argument("--suite", type=Path, default=ROOT / "suites" / "gate1_doc_20.json")
+    p_score.add_argument("--transcripts", type=Path, default=None)
+    p_score.add_argument("--systems-report", type=Path, default=None)
+    p_score.add_argument("--no-verify", action="store_true")
+    p_score.add_argument("--out", type=Path, default=None)
+
+    args = parser.parse_args(raw_argv)
+
+    if args.cmd == "init":
+        manifest = build_panel_manifest(
+            suite_path=args.suite,
+            subset=args.subset,
+            explicit_tasks=args.tasks,
+            providers=args.providers,
+            provider_models={
+                "claude": args.claude_model,
+                "codex": args.codex_model,
+                "agy": args.agy_model,
+            },
+        )
+        _atomic_write_json(args.out, manifest)
+        print(
+            f"Initialized Gate 1 panel manifest ({len(manifest['tasks'])} tasks x "
+            f"{len(manifest['providers'])} providers x {len(TOOLS)} tools = "
+            f"{len(manifest['runs'])} runs) -> {args.out}"
+        )
+        return 0
+
+    if args.cmd == "run":
+        res = run_panel_entries(
+            manifest_path=args.manifest,
+            providers=args.provider,
+            tasks=args.task,
+            tools=args.tool,
+            timeout_sec=args.timeout_sec,
+            codex_sandbox=args.codex_sandbox,
+            sculta_bin=args.sculta_bin,
+            chrome_bin=args.chrome_bin,
+            pptx_py=args.pptx_py,
+            rerun_failed=args.rerun_failed,
+            force=args.force,
+            dry_run=args.dry_run,
+            keep_sandbox=args.keep_sandbox,
+        )
+        print(json.dumps(res, indent=2))
+        return 0
+
+    if args.cmd == "judge":
+        jmodels: dict[str, str] = {}
+        if args.claude_judge_model:
+            jmodels["claude"] = args.claude_judge_model
+        if args.codex_judge_model:
+            jmodels["codex"] = args.codex_judge_model
+        if args.agy_judge_model:
+            jmodels["agy"] = args.agy_judge_model
+        res = run_judge_phase(
+            manifest_path=args.manifest,
+            judge_mode=args.judge_mode,
+            judges=args.judges,
+            judge_models=jmodels or None,
+            providers=args.provider,
+            tasks=args.task,
+            timeout_sec=args.timeout_sec,
+            apply_scores_path=args.apply_scores,
+            force=args.force,
+            dry_run=args.dry_run,
+        )
+        print(json.dumps(res, indent=2))
+        return 0
+
+    if args.cmd == "score":
+        suite_path = args.suite
+        transcripts_dir = args.transcripts
+        if args.manifest is not None:
+            m = json.loads(args.manifest.read_text(encoding="utf-8"))
+            if "suite_path" in m and Path(m["suite_path"]).is_file():
+                suite_path = Path(m["suite_path"])
+            if transcripts_dir is None:
+                transcripts_dir = args.manifest.parent / "transcripts"
+        if transcripts_dir is None:
+            print("Pass --manifest or --transcripts <dir>", file=sys.stderr)
+            return 2
+
+        report = aggregate_agent_panel(
+            suite_path,
+            transcripts_dir,
+            verify_artifacts=not args.no_verify,
+            systems_report_path=args.systems_report,
+        )
+        rendered = json.dumps(report, indent=2) + "\n"
+        if args.out is not None:
+            _atomic_write_json(args.out, report)
+        print(rendered)
+        return 0 if report["gate_status"] in ("GO", "ITERATE") else 3
+
+    return 2
 
 
 if __name__ == "__main__":
