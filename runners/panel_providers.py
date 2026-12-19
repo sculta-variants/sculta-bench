@@ -13,6 +13,7 @@ own blind visual judge.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -33,6 +34,24 @@ DEFAULT_JUDGE_MODELS: dict[str, str] = {
     "claude": "claude-opus-5-5",
     "codex": "gpt-6.3-astra",
     "agy": "gemini-4-neon-high",
+}
+
+FAST_PROVIDER_MODELS: dict[str, str] = {
+    "claude": "claude-sonnet-5-5",
+    "codex": "gpt-6.2-sol",
+    "agy": "gemini-helium-high",
+}
+
+FAST_JUDGE_MODELS: dict[str, str] = dict(FAST_PROVIDER_MODELS)
+
+PROVIDER_TIERS: dict[str, dict[str, str]] = {
+    "flagship": DEFAULT_PROVIDER_MODELS,
+    "fast": FAST_PROVIDER_MODELS,
+}
+
+JUDGE_TIERS: dict[str, dict[str, str]] = {
+    "flagship": DEFAULT_JUDGE_MODELS,
+    "fast": FAST_JUDGE_MODELS,
 }
 
 FORMAT_SPECS: dict[str, dict[str, str]] = {
@@ -81,7 +100,76 @@ ESTIMATED_RATES_PER_M: dict[str, tuple[float, float]] = {
     "gemini-4-neon-high": (2.5, 10.0),
     "gemini-4-neon": (2.5, 10.0),
     "gemini-4-hydrogen-high": (0.5, 2.0),
+    "gemini-helium-high": (0.5, 2.0),
+    "gemini-helium-medium": (0.5, 2.0),
+    "claude-sonnet-5-5": (3.0, 15.0),
 }
+
+
+def normalize_prompt_text(prompt: str) -> str:
+    """Normalizes ephemeral sandbox and binary paths in rendered task prompts."""
+    txt = prompt
+    m_wd = re.search(r"in the current workspace \(([^)]+)\)", txt)
+    if m_wd:
+        wd = m_wd.group(1)
+        if wd and wd != "<WORKDIR>":
+            txt = txt.replace(wd, "<WORKDIR>")
+    txt = re.sub(r'"[^"]*" --headless=new', '"<CHROME>" --headless=new', txt)
+    txt = re.sub(r'"[^"]*" \./build_deck\.py', '"<PPTX_PY>" ./build_deck.py', txt)
+    txt = re.sub(
+        r'(?:"[^"]*"|[^\s`]+)\s+(spec --topic recipes|eval \./doc\.typ|finalize \./doc\.typ)',
+        r"<SCULTA> \1",
+        txt,
+    )
+    return txt
+
+
+def canonical_prompt_for_task(
+    task: dict,
+    tool: str,
+    *,
+    assets_dir: Path | None = None,
+) -> str:
+    """Renders the normalized canonical prompt for a `(task, tool)` arm."""
+    asset_names: list[str] | None = None
+    if assets_dir is not None and assets_dir.is_dir():
+        asset_names = sorted(p.name for p in assets_dir.iterdir() if p.is_file())
+    placeholder_bins = {
+        "sculta_bin": "<SCULTA>",
+        "chrome_bin": "<CHROME>",
+        "pptx_py": "<PPTX_PY>",
+    }
+    raw_prompt = build_task_prompt(
+        task,
+        tool,
+        Path("<WORKDIR>"),
+        placeholder_bins,
+        asset_names=asset_names,
+    )
+    return normalize_prompt_text(raw_prompt)
+
+
+def compute_prompt_hash(
+    task: dict,
+    tool: str,
+    *,
+    assets_dir: Path | None = None,
+    effort: str | None = None,  # noqa: ARG001 - retained for caller compatibility; effort is compared separately.
+) -> str:
+    """Returns a deterministic SHA-256 digest of normalized prompt text and asset contents."""
+    asset_digests: list[list[str]] | None = None
+    if assets_dir is not None and assets_dir.is_dir():
+        asset_digests = [
+            [p.name, hashlib.sha256(p.read_bytes()).hexdigest()]
+            for p in sorted(assets_dir.iterdir(), key=lambda x: x.name)
+            if p.is_file()
+        ]
+    canonical = {
+        "prompt_norm": canonical_prompt_for_task(task, tool, assets_dir=assets_dir),
+        "assets": asset_digests,
+    }
+    raw = json.dumps(canonical, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
 def ensure_path_env(extra_env: dict[str, str] | None = None) -> dict[str, str]:
@@ -172,16 +260,26 @@ def _detect_forbidden_tool_use(tool: str, name: str, arg_text: str) -> str | Non
     return None
 
 
-def build_task_prompt(task: dict, tool: str, workdir: Path, bins: dict[str, str]) -> str:
+def build_task_prompt(
+    task: dict,
+    tool: str,
+    workdir: Path,
+    bins: dict[str, str],
+    *,
+    asset_names: list[str] | None = None,
+) -> str:
     """Constructs the natural-language task prompt without oracle or reference leakage."""
     fmt = task["format"]
     spec = FORMAT_SPECS.get(fmt, FORMAT_SPECS["deck-16x9"])
-    assets_dir = workdir / "assets"
-    asset_files = (
-        sorted(p.name for p in assets_dir.iterdir() if p.is_file())
-        if assets_dir.is_dir()
-        else []
-    )
+    if asset_names is not None:
+        asset_files = sorted(asset_names)
+    else:
+        assets_dir = workdir / "assets"
+        asset_files = (
+            sorted(p.name for p in assets_dir.iterdir() if p.is_file())
+            if assets_dir.is_dir()
+            else []
+        )
     asset_listing = ", ".join(f"./assets/{name}" for name in asset_files) if asset_files else "(none)"
     req_terms = ", ".join(f'"{t}"' for t in task.get("required_terms", []))
 
@@ -248,6 +346,8 @@ def build_claude_cmd(
     allowed_tools: list[str] | None = None,
     json_schema: dict | None = None,
     output_format: str = "stream-json",
+    effort: str | None = None,
+    max_budget_usd: float | None = None,
 ) -> list[str]:
     cmd = [
         "claude",
@@ -272,6 +372,10 @@ def build_claude_cmd(
     )
     if allowed_tools is not None:
         cmd.extend(["--tools", ",".join(allowed_tools) if allowed_tools else ""])
+    if effort:
+        cmd.extend(["--effort", effort])
+    if max_budget_usd is not None:
+        cmd.extend(["--max-budget-usd", str(max_budget_usd)])
     if json_schema is not None:
         cmd.extend(["--json-schema", json.dumps(json_schema, separators=(",", ":"))])
     return cmd
@@ -288,6 +392,7 @@ def build_codex_cmd(
     images: list[Path] | None = None,
     output_schema_path: Path | None = None,
     last_message_path: Path | None = None,
+    effort: str | None = None,
 ) -> list[str]:
     cmd = [
         "codex",
@@ -305,6 +410,8 @@ def build_codex_cmd(
         cmd.append("--dangerously-bypass-approvals-and-sandbox")
     else:
         cmd.extend(["-c", 'approval_policy="never"', "-s", sandbox_mode])
+    if effort:
+        cmd.extend(["-c", f"model_reasoning_effort={json.dumps(effort)}"])
     if attach_sculta_mcp and sculta_bin:
         cmd.extend(
             [
@@ -332,6 +439,7 @@ def build_agy_cmd(
     timeout_sec: int,
     json_schema: dict | None = None,
     output_format: str = "stream-json",
+    effort: str | None = None,
 ) -> list[str]:
     cmd = [
         "agy",
@@ -349,6 +457,8 @@ def build_agy_cmd(
         "--print-timeout",
         f"{max(30, int(timeout_sec))}s",
     ]
+    if effort:
+        cmd.extend(["--effort", effort])
     if json_schema is not None:
         cmd.extend(["--json-schema", json.dumps(json_schema, separators=(",", ":"))])
     return cmd
@@ -807,12 +917,13 @@ def execute_provider_run(
     bins: dict[str, str],
     timeout_sec: int = 300,
     codex_sandbox: str = "bypass",
+    effort: str | None = None,
+    max_budget_usd: float | None = None,
     dry_run: bool = False,
 ) -> dict:
     """Runs one `(task, provider, tool)` arm inside an isolated sandbox workdir."""
     prompt = build_task_prompt(task, tool, workdir, bins)
     meta_dir = meta_dir.resolve()
-    meta_dir.mkdir(parents=True, exist_ok=True)
     mcp_cfg_path = (meta_dir / "mcp_config.json").resolve()
     if tool == "sculta-doc":
         mcp_payload = {
@@ -825,10 +936,15 @@ def execute_provider_run(
         }
     else:
         mcp_payload = {"mcpServers": {}}
-    mcp_cfg_path.write_text(json.dumps(mcp_payload, indent=2) + "\n", encoding="utf-8")
 
     if provider == "claude":
-        cmd = build_claude_cmd(prompt=prompt, model=model, mcp_config_path=mcp_cfg_path)
+        cmd = build_claude_cmd(
+            prompt=prompt,
+            model=model,
+            mcp_config_path=mcp_cfg_path,
+            effort=effort,
+            max_budget_usd=max_budget_usd,
+        )
     elif provider == "codex":
         cmd = build_codex_cmd(
             prompt=prompt,
@@ -837,14 +953,17 @@ def execute_provider_run(
             sculta_bin=bins["sculta_bin"],
             sandbox_mode=codex_sandbox,
             attach_sculta_mcp=(tool == "sculta-doc"),
+            effort=effort,
         )
     elif provider == "agy":
-        cmd = build_agy_cmd(prompt=prompt, model=model, timeout_sec=timeout_sec)
+        cmd = build_agy_cmd(
+            prompt=prompt,
+            model=model,
+            timeout_sec=timeout_sec,
+            effort=effort,
+        )
     else:
         raise ValueError(f"unsupported provider `{provider}`")
-
-    (meta_dir / "prompt.txt").write_text(prompt, encoding="utf-8")
-    (meta_dir / "command.json").write_text(json.dumps(cmd, indent=2) + "\n", encoding="utf-8")
 
     if dry_run:
         return {
@@ -854,6 +973,11 @@ def execute_provider_run(
             "wall_ms": 0.0,
             "parsed": {},
         }
+
+    meta_dir.mkdir(parents=True, exist_ok=True)
+    mcp_cfg_path.write_text(json.dumps(mcp_payload, indent=2) + "\n", encoding="utf-8")
+    (meta_dir / "prompt.txt").write_text(prompt, encoding="utf-8")
+    (meta_dir / "command.json").write_text(json.dumps(cmd, indent=2) + "\n", encoding="utf-8")
 
     env = ensure_path_env()
     t0 = time.perf_counter()

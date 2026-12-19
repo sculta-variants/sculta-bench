@@ -11,6 +11,8 @@ Go/Iterate/Kill decision matrix across Dimensions 3–7.
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
+import hashlib
 import json
 import os
 import shutil
@@ -18,6 +20,7 @@ import statistics
 import subprocess
 import sys
 import tempfile
+import threading
 from collections import defaultdict
 from pathlib import Path
 
@@ -30,11 +33,18 @@ from runners.panel_media import build_blind_packages, render_artifact_contact_sh
 from runners.panel_providers import (  # noqa: E402
     DEFAULT_JUDGE_MODELS,
     DEFAULT_PROVIDER_MODELS,
+    JUDGE_TIERS,
+    PROVIDER_TIERS,
+    canonical_prompt_for_task,
+    compute_prompt_hash,
     execute_provider_run,
+    normalize_prompt_text,
     parse_provider_output,
     resolve_tool_bins,
     run_blind_judge,
 )
+
+ASSETS_SRC = ROOT / "fixtures" / "gate1" / "assets"
 
 TRANSCRIPT_FIELDS: tuple[str, ...] = (
     "run_key",
@@ -62,6 +72,11 @@ TRANSCRIPT_FIELDS: tuple[str, ...] = (
     "degenerate",
     "guardrail_errors",
     "error",
+    "reused_from",
+    "reused_baseline_model",
+    "cross_tier_baseline",
+    "effort",
+    "max_budget_usd",
 )
 
 
@@ -100,6 +115,30 @@ def _write_transcript(transcripts_dir: Path, rec: dict) -> None:
     _atomic_write_json(transcripts_dir / f"{rec['run_key']}.json", record)
 
 
+def _is_same_dir(a: Path, b: Path) -> bool:
+    if a.resolve() == b.resolve():
+        return True
+    try:
+        return a.exists() and b.exists() and os.path.samefile(a, b)
+    except OSError:
+        return False
+
+
+def _detail_overall(detail: dict) -> float | None:
+    try:
+        if "overall" in detail and detail["overall"] is not None:
+            return float(detail["overall"])
+        if "score" in detail:
+            val = detail["score"]
+            if isinstance(val, dict) and "overall" in val and val["overall"] is not None:
+                return float(val["overall"])
+            if isinstance(val, (int, float)):
+                return float(val)
+    except (TypeError, ValueError):
+        return None
+    return None
+
+
 def _sync_blind_verdict(
     pkg: dict,
     j_prov: str,
@@ -113,6 +152,8 @@ def _sync_blind_verdict(
         if lbl not in cands:
             continue
         cscore = cands[lbl]
+        if not isinstance(cscore, dict) or "overall" not in cscore:
+            continue
         rk = f"{pkg['task_id']}__{pkg['author_provider']}__{tool}"
         rec = run_by_key.get(rk)
         if rec is None:
@@ -128,7 +169,8 @@ def _sync_blind_verdict(
                 **cscore,
             }
         )
-        rec["blind_scores"] = [float(d["overall"]) for d in rec["blind_details"]]
+        scores = [_detail_overall(d) for d in rec["blind_details"]]
+        rec["blind_scores"] = [s for s in scores if s is not None]
         if (transcripts_dir / f"{rk}.json").is_file():
             _write_transcript(transcripts_dir, rec)
 
@@ -155,7 +197,7 @@ SMOKE_3_TASK_IDS: list[str] = [
 
 def _atomic_write_json(path: Path, payload: dict | list) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
     tmp.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     os.replace(tmp, path)
 
@@ -209,14 +251,20 @@ def build_panel_manifest(
     explicit_tasks: list[str] | None = None,
     providers: list[str] | None = None,
     provider_models: dict[str, str] | None = None,
+    tier: str = "flagship",
+    effort: str | None = None,
 ) -> dict:
     """Builds an initialized, resumable Gate 1 multi-provider agent panel manifest."""
+    if tier not in PROVIDER_TIERS:
+        raise ValueError(f"unsupported tier `{tier}`")
     suite = json.loads(suite_path.read_text(encoding="utf-8"))
     selected_tasks = select_tasks(suite, subset, explicit_tasks=explicit_tasks)
     provs = list(providers or ["claude", "codex", "agy"])
-    models_map = dict(DEFAULT_PROVIDER_MODELS)
+    models_map = dict(PROVIDER_TIERS[tier])
     if provider_models:
-        models_map.update(provider_models)
+        for k, v in provider_models.items():
+            if v:
+                models_map[k] = v
 
     runs: list[dict] = []
     for task in selected_tasks:
@@ -234,6 +282,11 @@ def build_panel_manifest(
                         "provider": provider,
                         "model": model,
                         "tool": tool,
+                        "prompt_hash": compute_prompt_hash(
+                            task,
+                            tool,
+                            assets_dir=ASSETS_SRC if ASSETS_SRC.is_dir() else None,
+                        ),
                         "status": "pending",
                         "completion_tokens": 0,
                         "input_tokens": 0,
@@ -254,6 +307,7 @@ def build_panel_manifest(
                         "degenerate": False,
                         "guardrail_errors": [],
                         "error": None,
+                        "effort": effort,
                     }
                 )
 
@@ -261,6 +315,8 @@ def build_panel_manifest(
         "suite": suite["suite"],
         "suite_path": str(suite_path.resolve()),
         "subset": subset,
+        "tier": tier,
+        "effort": effort,
         "providers": provs,
         "provider_models": {p: models_map[p] for p in provs},
         "tasks": [
@@ -277,6 +333,268 @@ def build_panel_manifest(
             for t in selected_tasks
         ],
         "runs": runs,
+    }
+
+
+def reuse_baselines_from_manifest(
+    target_manifest_path: Path,
+    baseline_manifest_path: Path,
+    *,
+    tools: tuple[str, ...] = ("chrome-html", "python-pptx"),
+    allow_model_mismatch: bool = False,
+) -> dict:
+    """Atomically validates and copies locked baseline runs into a target panel."""
+    target_manifest_path = target_manifest_path.resolve()
+    baseline_manifest_path = baseline_manifest_path.resolve()
+    target_dir = target_manifest_path.parent
+    base_dir = baseline_manifest_path.parent
+
+    if _is_same_dir(target_dir, base_dir):
+        raise ValueError(
+            f"cannot reuse baselines within the same panel directory: `{target_dir}`"
+        )
+
+    unknown_tools = sorted(set(tools) - set(TOOLS))
+    if unknown_tools:
+        raise ValueError(
+            f"unsupported tool(s) in reuse tools: {unknown_tools} (valid: {list(TOOLS)})"
+        )
+
+    target_manifest = json.loads(target_manifest_path.read_text(encoding="utf-8"))
+    base_manifest = json.loads(baseline_manifest_path.read_text(encoding="utf-8"))
+
+    target_transcripts = target_dir / "transcripts"
+    target_artifacts = target_dir / "artifacts"
+    target_renders = target_dir / "renders"
+    target_logs = target_dir / "logs"
+
+    target_tasks = {t["id"]: t for t in target_manifest["tasks"]}
+    base_tasks = {t["id"]: t for t in base_manifest["tasks"]}
+    base_runs: dict[tuple[str, str, str], dict] = {}
+    for br in base_manifest.get("runs", []):
+        if br.get("status", "pending") != "pending":
+            base_runs[(br["task_id"], br["provider"], br["tool"])] = br
+
+    tool_set = set(tools)
+    assets_dir = ASSETS_SRC if ASSETS_SRC.is_dir() else None
+    copied_fields = (
+        "status",
+        "completion_tokens",
+        "input_tokens",
+        "tokens_estimated",
+        "turns",
+        "build_calls",
+        "repair_turns",
+        "cost_usd",
+        "cost_estimated",
+        "wall_ms",
+        "render_backend",
+        "degenerate",
+        "guardrail_errors",
+        "error",
+        "effort",
+        "max_budget_usd",
+    )
+
+    # Phase 1: Validate ALL matching baseline entries before writing a single file.
+    validated: list[dict] = []
+    pending_count = 0
+    for rec in target_manifest["runs"]:
+        if rec["tool"] not in tool_set:
+            if rec.get("status", "pending") == "pending":
+                pending_count += 1
+            continue
+
+        key = (rec["task_id"], rec["provider"], rec["tool"])
+        if key not in base_runs:
+            raise ValueError(
+                f"baseline manifest `{baseline_manifest_path}` missing executed run for {key}"
+            )
+        base_rec = base_runs[key]
+        target_task = target_tasks[rec["task_id"]]
+        base_task = base_tasks.get(rec["task_id"])
+        if base_task is None:
+            raise ValueError(
+                f"baseline manifest `{baseline_manifest_path}` missing task `{rec['task_id']}`"
+            )
+
+        target_hash = compute_prompt_hash(
+            target_task,
+            rec["tool"],
+            assets_dir=assets_dir,
+            effort=rec.get("effort"),
+        )
+        base_key = base_rec["run_key"]
+        if base_rec.get("prompt_hash"):
+            if base_rec["prompt_hash"] != target_hash:
+                raise ValueError(
+                    f"prompt/asset/effort mismatch for {key}: "
+                    f"target={target_hash[:12]} baseline={base_rec['prompt_hash'][:12]}"
+                )
+        else:
+            prompt_txt_path = base_dir / "logs" / base_key / "prompt.txt"
+            if prompt_txt_path.is_file():
+                expected_norm = canonical_prompt_for_task(
+                    target_task, rec["tool"], assets_dir=assets_dir
+                )
+                saved_norm = normalize_prompt_text(
+                    prompt_txt_path.read_text(encoding="utf-8", errors="replace")
+                )
+                if saved_norm != expected_norm:
+                    raise ValueError(
+                        f"legacy prompt.txt mismatch for {key}: baseline prompt/assets differ from current task"
+                    )
+            else:
+                t_min_hash = compute_prompt_hash(target_task, rec["tool"])
+                b_min_hash = compute_prompt_hash(base_task, rec["tool"])
+                if t_min_hash != b_min_hash:
+                    raise ValueError(
+                        f"prompt/task mismatch for {key}: target={t_min_hash[:12]} baseline={b_min_hash[:12]}"
+                    )
+
+        cross_tier = False
+        if rec.get("effort") != base_rec.get("effort"):
+            if not allow_model_mismatch:
+                raise ValueError(
+                    f"effort mismatch for {key}: target={rec.get('effort')} baseline={base_rec.get('effort')} "
+                    "(pass allow_model_mismatch=True / --allow-cross-tier-baselines to override)"
+                )
+            cross_tier = True
+
+        if rec["model"] != base_rec["model"]:
+            if not allow_model_mismatch:
+                raise ValueError(
+                    f"model mismatch for {key}: target={rec['model']} baseline={base_rec['model']} "
+                    "(pass allow_model_mismatch=True / --allow-cross-tier-baselines to override)"
+                )
+            cross_tier = True
+
+        src_art_dir = base_dir / "artifacts" / base_key
+        raw_base_art = base_rec.get("artifact_path") or ""
+        src_art_file: Path | None = None
+        if raw_base_art:
+            art_name = Path(raw_base_art).name
+            cand_local = src_art_dir / art_name
+            if cand_local.is_file():
+                src_art_file = cand_local
+            elif Path(raw_base_art).is_file():
+                src_art_file = Path(raw_base_art)
+        if (base_rec.get("status") == "completed" or base_rec.get("oracle_passed")) and (
+            src_art_file is None or not src_art_file.is_file()
+        ):
+            raise ValueError(
+                f"baseline missing artifact file for {key}: `{raw_base_art or src_art_dir}`"
+            )
+
+        src_sheet = base_dir / "renders" / f"{base_key}.png"
+        if not src_sheet.is_file() and base_rec.get("contact_sheet_png"):
+            cand_sheet = Path(base_rec["contact_sheet_png"])
+            if cand_sheet.is_file():
+                src_sheet = cand_sheet
+
+        validated.append(
+            {
+                "rec": rec,
+                "base_rec": base_rec,
+                "target_task": target_task,
+                "target_hash": target_hash,
+                "cross_tier": cross_tier,
+                "src_art_dir": src_art_dir,
+                "src_art_file": src_art_file,
+                "src_sheet": src_sheet if src_sheet.is_file() else None,
+                "src_log_dir": base_dir / "logs" / base_key,
+            }
+        )
+
+    # Phase 2: Copy validated artifacts/logs/renders, re-grade fresh, clear stale blind cache.
+    stale_blind_results = target_dir / "blind" / "blind_results.json"
+    if stale_blind_results.is_file():
+        stale_blind_results.unlink()
+
+    reused_count = 0
+    for item in validated:
+        rec = item["rec"]
+        base_rec = item["base_rec"]
+        run_key = rec["run_key"]
+        src_art_dir: Path = item["src_art_dir"]
+        dst_art_dir = target_artifacts / run_key
+        if src_art_dir.is_dir():
+            if dst_art_dir.exists():
+                shutil.rmtree(dst_art_dir)
+            dst_art_dir.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(src_art_dir, dst_art_dir)
+
+        new_art_path = ""
+        copied_art: Path | None = None
+        src_art_file: Path | None = item["src_art_file"]
+        if src_art_file is not None:
+            copied_art = dst_art_dir / src_art_file.name
+            if not copied_art.is_file():
+                dst_art_dir.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src_art_file, copied_art)
+            new_art_path = str(copied_art.resolve())
+
+        new_sheet_path = ""
+        src_sheet: Path | None = item["src_sheet"]
+        if src_sheet is not None:
+            dst_sheet = target_renders / f"{run_key}.png"
+            dst_sheet.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src_sheet, dst_sheet)
+            new_sheet_path = str(dst_sheet.resolve())
+
+        src_log_dir: Path = item["src_log_dir"]
+        if src_log_dir.is_dir():
+            dst_log_dir = target_logs / run_key
+            if dst_log_dir.exists():
+                shutil.rmtree(dst_log_dir)
+            dst_log_dir.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(src_log_dir, dst_log_dir)
+
+        if item["cross_tier"]:
+            rec["reused_baseline_model"] = base_rec["model"]
+            rec["cross_tier_baseline"] = True
+            rec["model"] = base_rec["model"]
+        else:
+            rec.pop("reused_baseline_model", None)
+            rec.pop("cross_tier_baseline", None)
+
+        for field in copied_fields:
+            if field in base_rec:
+                rec[field] = base_rec[field]
+        rec["effort"] = base_rec.get("effort")
+        rec["max_budget_usd"] = base_rec.get("max_budget_usd")
+
+        oracle_ok, oracle_verdict = _grade_artifact(
+            copied_art,
+            rec["tool"],
+            item["target_task"],
+            f"reused baseline artifact missing for {run_key}",
+        )
+        rec["oracle_passed"] = oracle_ok and not bool(rec.get("degenerate", False))
+        rec["oracle_verdict"] = oracle_verdict
+        rec["prompt_hash"] = item["target_hash"]
+        rec["artifact_path"] = new_art_path
+        rec["contact_sheet_png"] = new_sheet_path
+        # Always reset blind scores so judging runs fresh against the new candidate tool.
+        rec["blind_scores"] = []
+        rec["blind_details"] = []
+        rec["reused_from"] = str(baseline_manifest_path)
+
+        _write_transcript(target_transcripts, rec)
+        reused_count += 1
+
+    target_manifest["reused_baselines"] = {
+        "source": str(baseline_manifest_path),
+        "tools": list(tools),
+        "reused_count": reused_count,
+        "cross_tier": any(item["cross_tier"] for item in validated),
+    }
+    _atomic_write_json(target_manifest_path, target_manifest)
+    return {
+        "source": str(baseline_manifest_path),
+        "tools": list(tools),
+        "reused_count": reused_count,
+        "pending_count": pending_count,
     }
 
 
@@ -307,6 +625,152 @@ def _copy_sandbox_outputs(sandbox: Path, dest_dir: Path) -> None:
             shutil.copy2(item, dest_dir / item.name)
 
 
+def _execute_one_panel_entry(
+    rec: dict,
+    *,
+    task: dict,
+    panel_dir: Path,
+    manifest_path: Path,
+    manifest: dict,
+    transcripts_dir: Path,
+    artifacts_root: Path,
+    renders_root: Path,
+    logs_root: Path,
+    assets_src: Path,
+    bins: dict[str, str],
+    timeout_sec: int,
+    codex_sandbox: str,
+    effort: str | None,
+    max_budget_usd: float | None,
+    dry_run: bool,
+    keep_sandbox: bool,
+    lock: threading.Lock,
+) -> dict | None:
+    run_key = rec["run_key"]
+    live_model = rec["model"]
+    if rec.get("cross_tier_baseline") and rec["provider"] in manifest.get("provider_models", {}):
+        live_model = manifest["provider_models"][rec["provider"]]
+    sandbox = (
+        Path(tempfile.gettempdir())
+        / "sculta_gate1_panel"
+        / panel_dir.name
+        / run_key
+    )
+    if sandbox.exists():
+        shutil.rmtree(sandbox)
+    sandbox.mkdir(parents=True, exist_ok=True)
+    if assets_src.is_dir():
+        shutil.copytree(assets_src, sandbox / "assets")
+
+    meta_dir = logs_root / run_key
+    exec_res = execute_provider_run(
+        provider=rec["provider"],
+        model=live_model,
+        tool=rec["tool"],
+        task=task,
+        workdir=sandbox,
+        meta_dir=meta_dir,
+        bins=bins,
+        timeout_sec=timeout_sec,
+        codex_sandbox=codex_sandbox,
+        effort=effort,
+        max_budget_usd=max_budget_usd,
+        dry_run=dry_run,
+    )
+
+    if dry_run:
+        if sandbox.exists() and not keep_sandbox:
+            shutil.rmtree(sandbox)
+        return {"run_key": run_key, "command": exec_res["command"]}
+
+    parsed = exec_res["parsed"]
+    saved_dir = artifacts_root / run_key
+    _copy_sandbox_outputs(sandbox, saved_dir)
+    deliverable = _find_deliverable(sandbox, rec["tool"])
+
+    saved_artifact: Path | None = None
+    if deliverable is not None:
+        saved_artifact = saved_dir / deliverable.name
+        if not saved_artifact.is_file():
+            shutil.copy2(deliverable, saved_artifact)
+
+    oracle_ok, oracle_verdict = _grade_artifact(
+        saved_artifact,
+        rec["tool"],
+        task,
+        f"agent produced no output artifact (rc={exec_res['exit_code']})",
+    )
+    if saved_artifact is None:
+        render_res = {"ok": False, "png_path": "", "render_backend": ""}
+    else:
+        render_out = renders_root / f"{run_key}.png"
+        try:
+            render_res = render_artifact_contact_sheet(
+                saved_artifact, rec["tool"], render_out
+            )
+        except Exception as exc:  # noqa: BLE001
+            render_res = {"ok": False, "png_path": "", "render_backend": "", "error": str(exc)}
+
+    if sandbox.exists() and not keep_sandbox:
+        shutil.rmtree(sandbox)
+
+    guardrails = list(parsed.get("guardrail_errors") or [])
+    degenerate = bool(guardrails)
+    if exec_res.get("timed_out"):
+        run_status = "error"
+        err_msg = f"timeout after {timeout_sec}s"
+    elif saved_artifact is None or (exec_res["exit_code"] != 0 and parsed.get("is_error")):
+        run_status = "failed"
+        err_msg = f"exit={exec_res['exit_code']}"
+    else:
+        run_status = "completed"
+        err_msg = None
+
+    updates = {
+        "model": live_model,
+        "status": run_status,
+        "completion_tokens": int(parsed.get("completion_tokens") or 0),
+        "input_tokens": int(parsed.get("input_tokens") or 0),
+        "tokens_estimated": bool(parsed.get("tokens_estimated", False)),
+        "turns": int(parsed.get("turns") or 0),
+        "build_calls": int(parsed.get("build_calls") or 0),
+        "repair_turns": int(parsed.get("repair_turns") or 0),
+        "cost_usd": float(parsed.get("cost_usd") or 0.0),
+        "cost_estimated": bool(parsed.get("cost_estimated", False)),
+        "wall_ms": float(exec_res.get("wall_ms") or 0.0),
+        "artifact_path": str(saved_artifact.resolve()) if saved_artifact else "",
+        "contact_sheet_png": str(render_res.get("png_path") or ""),
+        "render_backend": str(render_res.get("render_backend") or ""),
+        "oracle_passed": oracle_ok and not degenerate,
+        "oracle_verdict": oracle_verdict,
+        "degenerate": degenerate,
+        "guardrail_errors": guardrails,
+        "error": err_msg,
+        "effort": effort,
+        "max_budget_usd": max_budget_usd if rec["provider"] == "claude" else None,
+        "prompt_hash": compute_prompt_hash(
+            task,
+            rec["tool"],
+            assets_dir=assets_src if assets_src.is_dir() else None,
+            effort=effort,
+        ),
+    }
+
+    with lock:
+        rec.pop("reused_from", None)
+        rec.pop("reused_baseline_model", None)
+        rec.pop("cross_tier_baseline", None)
+        rec.update(updates)
+        _write_transcript(transcripts_dir, rec)
+        _atomic_write_json(manifest_path, manifest)
+        print(
+            f"[{run_status.upper()}] {run_key}: tokens={rec['completion_tokens']}, "
+            f"turns={rec['turns']}, repair={rec['repair_turns']}, oracle={rec['oracle_passed']}",
+            flush=True,
+        )
+    return None
+
+
 def run_panel_entries(
     *,
     manifest_path: Path,
@@ -318,6 +782,9 @@ def run_panel_entries(
     sculta_bin: Path | None = None,
     chrome_bin: Path | None = None,
     pptx_py: Path | None = None,
+    effort: str | None = None,
+    max_budget_usd: float | None = None,
+    parallel_providers: bool = False,
     rerun_failed: bool = False,
     force: bool = False,
     dry_run: bool = False,
@@ -326,6 +793,8 @@ def run_panel_entries(
     """Executes filtered pending/retry entries in isolated `/tmp` sandboxes."""
     manifest_path = manifest_path.resolve()
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if effort is None:
+        effort = manifest.get("effort")
     panel_dir = manifest_path.parent
     transcripts_dir = panel_dir / "transcripts"
     artifacts_root = panel_dir / "artifacts"
@@ -339,10 +808,8 @@ def run_panel_entries(
     task_filter = set(tasks) if tasks else None
     tool_filter = set(tools) if tools else None
 
-    executed = 0
+    runnable: list[dict] = []
     skipped = 0
-    dry_commands: list[dict] = []
-
     for rec in manifest["runs"]:
         if prov_filter and rec["provider"] not in prov_filter:
             continue
@@ -361,115 +828,69 @@ def run_panel_entries(
         if should_skip and not dry_run:
             skipped += 1
             continue
+        runnable.append(rec)
 
-        run_key = rec["run_key"]
-        task = tasks_by_id[rec["task_id"]]
-        sandbox = (
-            Path(tempfile.gettempdir())
-            / "sculta_gate1_panel"
-            / panel_dir.name
-            / run_key
-        )
-        if sandbox.exists():
-            shutil.rmtree(sandbox)
-        sandbox.mkdir(parents=True, exist_ok=True)
-        if assets_src.is_dir():
-            shutil.copytree(assets_src, sandbox / "assets")
-
-        meta_dir = logs_root / run_key
-        exec_res = execute_provider_run(
-            provider=rec["provider"],
-            model=rec["model"],
-            tool=rec["tool"],
-            task=task,
-            workdir=sandbox,
-            meta_dir=meta_dir,
-            bins=bins,
-            timeout_sec=timeout_sec,
-            codex_sandbox=codex_sandbox,
-            dry_run=dry_run,
-        )
-
-        if dry_run:
-            dry_commands.append({"run_key": run_key, "command": exec_res["command"]})
-            if sandbox.exists() and not keep_sandbox:
-                shutil.rmtree(sandbox)
-            continue
-
-        executed += 1
-        parsed = exec_res["parsed"]
-        saved_dir = artifacts_root / run_key
-        _copy_sandbox_outputs(sandbox, saved_dir)
-        deliverable = _find_deliverable(sandbox, rec["tool"])
-
-        saved_artifact: Path | None = None
-        if deliverable is not None:
-            saved_artifact = saved_dir / deliverable.name
-            if not saved_artifact.is_file():
-                shutil.copy2(deliverable, saved_artifact)
-
-        oracle_ok, oracle_verdict = _grade_artifact(
-            saved_artifact,
-            rec["tool"],
-            task,
-            f"agent produced no output artifact (rc={exec_res['exit_code']})",
-        )
-        if saved_artifact is None:
-            render_res = {"ok": False, "png_path": "", "render_backend": ""}
-        else:
-            render_out = renders_root / f"{run_key}.png"
-            try:
-                render_res = render_artifact_contact_sheet(
-                    saved_artifact, rec["tool"], render_out
-                )
-            except Exception as exc:  # noqa: BLE001
-                render_res = {"ok": False, "png_path": "", "render_backend": "", "error": str(exc)}
-
-        if sandbox.exists() and not keep_sandbox:
-            shutil.rmtree(sandbox)
-
-        guardrails = list(parsed.get("guardrail_errors") or [])
-        degenerate = bool(guardrails)
-        if exec_res.get("timed_out"):
-            run_status = "error"
-            err_msg = f"timeout after {timeout_sec}s"
-        elif saved_artifact is None or (exec_res["exit_code"] != 0 and parsed.get("is_error")):
-            run_status = "failed"
-            err_msg = f"exit={exec_res['exit_code']}"
-        else:
-            run_status = "completed"
-            err_msg = None
-
-        rec.update(
-            {
-                "status": run_status,
-                "completion_tokens": int(parsed.get("completion_tokens") or 0),
-                "input_tokens": int(parsed.get("input_tokens") or 0),
-                "tokens_estimated": bool(parsed.get("tokens_estimated", False)),
-                "turns": int(parsed.get("turns") or 0),
-                "build_calls": int(parsed.get("build_calls") or 0),
-                "repair_turns": int(parsed.get("repair_turns") or 0),
-                "cost_usd": float(parsed.get("cost_usd") or 0.0),
-                "cost_estimated": bool(parsed.get("cost_estimated", False)),
-                "wall_ms": float(exec_res.get("wall_ms") or 0.0),
-                "artifact_path": str(saved_artifact.resolve()) if saved_artifact else "",
-                "contact_sheet_png": str(render_res.get("png_path") or ""),
-                "render_backend": str(render_res.get("render_backend") or ""),
-                "oracle_passed": oracle_ok and not degenerate,
-                "oracle_verdict": oracle_verdict,
-                "degenerate": degenerate,
-                "guardrail_errors": guardrails,
-                "error": err_msg,
-            }
-        )
-
-        _write_transcript(transcripts_dir, rec)
-        _atomic_write_json(manifest_path, manifest)
-
+    if max_budget_usd is not None and any(r["provider"] in ("codex", "agy") for r in runnable):
         print(
-            f"[{run_status.upper()}] {run_key}: tokens={rec['completion_tokens']}, "
-            f"turns={rec['turns']}, repair={rec['repair_turns']}, oracle={rec['oracle_passed']}"
+            "[WARN] --max-budget-usd applies only to `claude`; ignored for `codex` and `agy`.",
+            file=sys.stderr,
         )
+
+    executed = 0
+    dry_commands: list[dict] = []
+    lock = threading.Lock()
+    stop_event = threading.Event()
+    common_kwargs = {
+        "panel_dir": panel_dir,
+        "manifest_path": manifest_path,
+        "manifest": manifest,
+        "transcripts_dir": transcripts_dir,
+        "artifacts_root": artifacts_root,
+        "renders_root": renders_root,
+        "logs_root": logs_root,
+        "assets_src": assets_src,
+        "bins": bins,
+        "timeout_sec": timeout_sec,
+        "codex_sandbox": codex_sandbox,
+        "effort": effort,
+        "max_budget_usd": max_budget_usd,
+        "dry_run": dry_run,
+        "keep_sandbox": keep_sandbox,
+        "lock": lock,
+    }
+
+    if parallel_providers and not dry_run and len(runnable) > 1:
+        groups: dict[str, list[dict]] = defaultdict(list)
+        for rec in runnable:
+            groups[rec["provider"]].append(rec)
+
+        def _run_group(entries: list[dict]) -> int:
+            count = 0
+            for entry in entries:
+                if stop_event.is_set():
+                    break
+                _execute_one_panel_entry(entry, task=tasks_by_id[entry["task_id"]], **common_kwargs)
+                count += 1
+            return count
+
+        pool = concurrent.futures.ThreadPoolExecutor(max_workers=max(1, len(groups)))
+        try:
+            futs = [pool.submit(_run_group, entries) for entries in groups.values()]
+            for fut in concurrent.futures.as_completed(futs):
+                executed += fut.result()
+        except KeyboardInterrupt:
+            stop_event.set()
+            pool.shutdown(wait=False, cancel_futures=True)
+            raise
+        else:
+            pool.shutdown(wait=True)
+    else:
+        for rec in runnable:
+            dry_cmd = _execute_one_panel_entry(rec, task=tasks_by_id[rec["task_id"]], **common_kwargs)
+            if dry_run and dry_cmd is not None:
+                dry_commands.append(dry_cmd)
+            else:
+                executed += 1
 
     return {
         "manifest_path": str(manifest_path),
@@ -557,6 +978,9 @@ def run_judge_phase(
     judge_mode: str = "cross-provider",
     judges: list[str] | None = None,
     judge_models: dict[str, str] | None = None,
+    tier: str | None = None,
+    judges_per_package: int | None = None,
+    parallel_judges: bool = False,
     providers: list[str] | None = None,
     tasks: list[str] | None = None,
     timeout_sec: int = 240,
@@ -565,6 +989,11 @@ def run_judge_phase(
     dry_run: bool = False,
 ) -> dict:
     """Builds blind A/B/C PNG packages and runs non-author vision judges."""
+    if judges_per_package is not None and judges_per_package < 1:
+        raise ValueError("judges_per_package must be >= 1")
+    if tier is not None and tier not in JUDGE_TIERS:
+        raise ValueError(f"unsupported judge tier `{tier}`")
+
     manifest_path = manifest_path.resolve()
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     panel_dir = manifest_path.parent
@@ -612,8 +1041,11 @@ def run_judge_phase(
         }
 
     judge_pool = list(judges or manifest.get("providers") or ["claude", "codex", "agy"])
-    models_map = dict(DEFAULT_JUDGE_MODELS)
-    models_map.update(manifest.get("provider_models") or {})
+    if tier is not None:
+        models_map = dict(JUDGE_TIERS[tier])
+    else:
+        models_map = dict(DEFAULT_JUDGE_MODELS)
+        models_map.update(manifest.get("provider_models") or {})
     if judge_models:
         models_map.update(judge_models)
 
@@ -626,10 +1058,9 @@ def run_judge_phase(
         else {"packages": {}}
     )
 
-    judged_count = 0
-    error_count = 0
-    dry_commands: list[dict] = []
-
+    task_order = {t["id"]: idx for idx, t in enumerate(manifest.get("tasks", []))}
+    prov_order = {p: idx for idx, p in enumerate(judge_pool)}
+    jobs: list[tuple[dict, str, str, dict[str, Path], dict[str, str]]] = []
     for pkg in key_data["packages"]:
         if prov_filter and pkg["author_provider"] not in prov_filter:
             continue
@@ -641,9 +1072,20 @@ def run_judge_phase(
             pkg_id, {"author_provider": pkg["author_provider"], "judges": {}}
         )
         cand_imgs = {lbl: Path(p) for lbl, p in pkg["candidate_paths"].items()}
+        cand_hashes = {
+            lbl: hashlib.sha256(p.read_bytes()).hexdigest()
+            for lbl, p in sorted(cand_imgs.items())
+            if p.is_file()
+        }
         eligible_judges = [j for j in judge_pool if j != pkg["author_provider"]]
+        if judges_per_package is not None and eligible_judges:
+            rot = (
+                task_order.get(pkg["task_id"], 0) + prov_order.get(pkg["author_provider"], 0)
+            ) % len(eligible_judges)
+            rotated = eligible_judges[rot:] + eligible_judges[:rot]
+            eligible_judges = rotated[:judges_per_package]
 
-        if force:
+        if force and not dry_run:
             for lbl, tool in pkg["labels"].items():
                 rk = f"{pkg['task_id']}__{pkg['author_provider']}__{tool}"
                 if rk in run_by_key:
@@ -654,55 +1096,122 @@ def run_judge_phase(
             j_model = models_map[j_prov]
             if not force and not dry_run and j_prov in pkg_res["judges"]:
                 cached = pkg_res["judges"][j_prov]
-                _sync_blind_verdict(
-                    pkg,
-                    j_prov,
-                    str(cached.get("judge_model") or j_model),
-                    cached.get("verdict") or {},
-                    run_by_key,
-                    transcripts_dir,
-                )
-                continue
+                if (
+                    cached.get("labels") == pkg["labels"]
+                    and cached.get("candidate_hashes") == cand_hashes
+                ):
+                    _sync_blind_verdict(
+                        pkg,
+                        j_prov,
+                        str(cached.get("judge_model") or j_model),
+                        cached.get("verdict") or {},
+                        run_by_key,
+                        transcripts_dir,
+                    )
+                    continue
+            jobs.append((pkg, j_prov, j_model, cand_imgs, cand_hashes))
 
-            try:
-                res = run_blind_judge(
-                    judge_provider=j_prov,
-                    judge_model=j_model,
-                    author_provider=pkg["author_provider"],
-                    candidate_images=cand_imgs,
-                    task=pkg,
-                    timeout_sec=timeout_sec,
-                    dry_run=dry_run,
+    judged_count = 0
+    error_count = 0
+    dry_commands: list[dict] = []
+    lock = threading.Lock()
+    stop_event = threading.Event()
+
+    def _run_one_job(
+        job: tuple[dict, str, str, dict[str, Path], dict[str, str]]
+    ) -> tuple[int, int, dict | None]:
+        pkg, j_prov, j_model, cand_imgs, cand_hashes = job
+        pkg_id = pkg["package_id"]
+        try:
+            res = run_blind_judge(
+                judge_provider=j_prov,
+                judge_model=j_model,
+                author_provider=pkg["author_provider"],
+                candidate_images=cand_imgs,
+                task=pkg,
+                timeout_sec=timeout_sec,
+                dry_run=dry_run,
+            )
+        except (
+            OSError,
+            subprocess.TimeoutExpired,
+            RuntimeError,
+            ValueError,
+            json.JSONDecodeError,
+        ) as exc:
+            err_text = str(exc)
+            with lock:
+                pkg_res = existing_results["packages"].setdefault(
+                    pkg_id, {"author_provider": pkg["author_provider"], "judges": {}}
                 )
-            except (subprocess.TimeoutExpired, RuntimeError, ValueError, json.JSONDecodeError) as exc:
-                error_count += 1
-                err_text = str(exc)
                 pkg_res.setdefault("errors", {})[j_prov] = err_text
                 _atomic_write_json(results_path, existing_results)
                 print(f"[JUDGE_ERROR] {pkg_id} ({j_prov}): {err_text[:200]}", flush=True)
-                continue
+            return 0, 1, None
 
-            if dry_run:
-                dry_commands.append(
-                    {"package_id": pkg_id, "judge_provider": j_prov, "command": res["command"]}
-                )
-                continue
+        if dry_run:
+            return 0, 0, {"package_id": pkg_id, "judge_provider": j_prov, "command": res["command"]}
 
-            verdict = res["verdict"]
+        verdict = res["verdict"]
+        with lock:
+            pkg_res = existing_results["packages"].setdefault(
+                pkg_id, {"author_provider": pkg["author_provider"], "judges": {}}
+            )
             pkg_res["judges"][j_prov] = {
                 "judge_model": j_model,
+                "labels": dict(pkg["labels"]),
+                "candidate_hashes": cand_hashes,
                 "verdict": verdict,
             }
             if isinstance(pkg_res.get("errors"), dict):
                 pkg_res["errors"].pop(j_prov, None)
-            judged_count += 1
             print(f"[JUDGED] {pkg_id} ({j_prov})", flush=True)
-
             _sync_blind_verdict(pkg, j_prov, j_model, verdict, run_by_key, transcripts_dir)
             _atomic_write_json(results_path, existing_results)
             _atomic_write_json(manifest_path, manifest)
+        return 1, 0, None
 
-    _atomic_write_json(manifest_path, manifest)
+    if parallel_judges and not dry_run and len(jobs) > 1:
+        groups: dict[str, list[tuple[dict, str, str, dict[str, Path], dict[str, str]]]] = defaultdict(list)
+        for job in jobs:
+            groups[job[1]].append(job)
+
+        def _run_judge_group(
+            group_jobs: list[tuple[dict, str, str, dict[str, Path], dict[str, str]]]
+        ) -> tuple[int, int]:
+            jc = 0
+            ec = 0
+            for gjob in group_jobs:
+                if stop_event.is_set():
+                    break
+                dj, de, _ = _run_one_job(gjob)
+                jc += dj
+                ec += de
+            return jc, ec
+
+        pool = concurrent.futures.ThreadPoolExecutor(max_workers=max(1, len(groups)))
+        try:
+            futs = [pool.submit(_run_judge_group, gj) for gj in groups.values()]
+            for fut in concurrent.futures.as_completed(futs):
+                dj, de = fut.result()
+                judged_count += dj
+                error_count += de
+        except KeyboardInterrupt:
+            stop_event.set()
+            pool.shutdown(wait=False, cancel_futures=True)
+            raise
+        else:
+            pool.shutdown(wait=True)
+    else:
+        for job in jobs:
+            dj, de, dcmd = _run_one_job(job)
+            judged_count += dj
+            error_count += de
+            if dcmd is not None:
+                dry_commands.append(dcmd)
+
+    if not dry_run:
+        _atomic_write_json(manifest_path, manifest)
     return {
         "judge_mode": judge_mode,
         "blind_key": str(key_path),
@@ -785,26 +1294,32 @@ def aggregate_agent_panel(
 
         oracle_ok = bool(rec.get("oracle_passed", False))
         artifact_raw = rec.get("artifact_path", "")
-        if verify_artifacts and artifact_raw:
-            artifact = Path(artifact_raw)
-            if not artifact.is_absolute():
-                artifact = transcripts_dir / artifact
-            if rec["tool"] == "python-pptx":
-                verdict = grade_pptx(
-                    artifact,
-                    min_pages=task["min_pages"],
-                    required_terms=task["required_terms"],
-                    min_font_pt=task["min_font_pt"],
-                )
+        if verify_artifacts:
+            if not artifact_raw:
+                oracle_ok = False
             else:
-                verdict = grade_pdf(
-                    artifact,
-                    min_pages=task["min_pages"],
-                    required_terms=task["required_terms"],
-                    min_font_pt=task["min_font_pt"],
-                    check_pixels=True,
-                )
-            oracle_ok = bool(verdict["ok"]) and not degenerate
+                artifact = Path(artifact_raw)
+                if not artifact.is_absolute():
+                    artifact = transcripts_dir / artifact
+                if not artifact.is_file():
+                    oracle_ok = False
+                elif rec["tool"] == "python-pptx":
+                    verdict = grade_pptx(
+                        artifact,
+                        min_pages=task["min_pages"],
+                        required_terms=task["required_terms"],
+                        min_font_pt=task["min_font_pt"],
+                    )
+                    oracle_ok = bool(verdict["ok"]) and not degenerate
+                else:
+                    verdict = grade_pdf(
+                        artifact,
+                        min_pages=task["min_pages"],
+                        required_terms=task["required_terms"],
+                        min_font_pt=task["min_font_pt"],
+                        check_pixels=True,
+                    )
+                    oracle_ok = bool(verdict["ok"]) and not degenerate
 
         enriched = dict(rec)
         enriched["verified_pass"] = oracle_ok and not degenerate
@@ -824,23 +1339,50 @@ def aggregate_agent_panel(
         for cat, tmap in sorted(by_category_tool.items())
     }
 
-    tok_reduction: dict[str, float] = {}
+    tok_reduction: dict[str, float | None] = {}
+    tok_reduction_completed: dict[str, float] = {}
+    token_gate_passed: bool | None = None
+    inconclusive_baseline = False
     gate_status = "PENDING_TRANSCRIPTS"
     blind_gate_passed: bool | None = None
 
     if "sculta-doc" in summary_by_tool:
         sd = summary_by_tool["sculta-doc"]
-        tok_ratios = []
+        sd_tpp = sd["tokens_per_passing_artifact"]
+        tok_ratios: list[float] = []
+        present_baselines = 0
         for base in ("chrome-html", "python-pptx"):
-            if base in summary_by_tool and sd["mean_completion_tokens"] > 0:
-                ratio = round(
-                    summary_by_tool[base]["mean_completion_tokens"] / sd["mean_completion_tokens"],
+            if base not in summary_by_tool:
+                continue
+            b = summary_by_tool[base]
+            if b["runs"] > 0:
+                present_baselines += 1
+            if sd["mean_completion_tokens"] > 0 and b["mean_completion_tokens"] > 0:
+                tok_reduction_completed[f"vs_{base}"] = round(
+                    b["mean_completion_tokens"] / sd["mean_completion_tokens"],
                     2,
                 )
-                tok_reduction[f"vs_{base}"] = ratio
-                tok_ratios.append(ratio)
+            if sd_tpp is not None and sd_tpp > 0:
+                base_tpp = b["tokens_per_passing_artifact"]
+                if base_tpp is None:
+                    tok_reduction[f"vs_{base}"] = None
+                    # A 0-pass baseline only counts as beaten if it actually ran & spent tokens.
+                    if b["runs"] > 0 and b["mean_completion_tokens_all_runs"] <= 0:
+                        inconclusive_baseline = True
+                else:
+                    ratio = round(base_tpp / sd_tpp, 2)
+                    tok_reduction[f"vs_{base}"] = ratio
+                    tok_ratios.append(ratio)
 
-        min_tok_reduction = min(tok_ratios) if tok_ratios else 0.0
+        if sd_tpp is None or sd_tpp <= 0 or inconclusive_baseline:
+            token_gate_passed = False
+        elif tok_ratios:
+            token_gate_passed = min(tok_ratios) >= 2.0
+        elif present_baselines > 0:
+            token_gate_passed = True
+        else:
+            token_gate_passed = False
+
         base_blinds = [
             summary_by_tool[b]["mean_blind_score"]
             for b in ("chrome-html", "python-pptx")
@@ -849,22 +1391,54 @@ def aggregate_agent_panel(
         if sd["mean_blind_score"] is not None and base_blinds:
             blind_gate_passed = sd["mean_blind_score"] >= max(base_blinds)
 
-        if sd["pass_rate_pct"] >= 95.0 and min_tok_reduction >= 2.0 and (blind_gate_passed is not False):
+        if sd["pass_rate_pct"] >= 95.0 and token_gate_passed and (blind_gate_passed is not False):
             gate_status = "GO"
         elif sd["pass_rate_pct"] < 80.0:
             gate_status = "KILL_OR_PIVOT"
         else:
             gate_status = "ITERATE"
 
+    cross_tier = any(bool(r.get("cross_tier_baseline")) for r in records)
+    if not cross_tier:
+        for prov_map in by_provider_tool.values():
+            sc_models = {r.get("model") for r in prov_map.get("sculta-doc", []) if r.get("model")}
+            base_models = {
+                r.get("model")
+                for bt in ("chrome-html", "python-pptx")
+                for r in prov_map.get(bt, [])
+                if r.get("model")
+            }
+            if sc_models and base_models and sc_models != base_models:
+                cross_tier = True
+                break
+            sc_efforts = {r.get("effort") for r in prov_map.get("sculta-doc", [])}
+            base_efforts = {
+                r.get("effort")
+                for bt in ("chrome-html", "python-pptx")
+                for r in prov_map.get(bt, [])
+            }
+            if sc_efforts and base_efforts and sc_efforts != base_efforts:
+                cross_tier = True
+                break
+
     result: dict = {
         "suite": suite["suite"],
         "gate_status": gate_status,
         "completion_token_reduction": tok_reduction,
+        "completion_token_reduction_basis": "tokens_per_passing_artifact",
+        "completion_token_reduction_completed_only": tok_reduction_completed,
+        "token_gate_passed": token_gate_passed,
         "blind_gate_passed": blind_gate_passed,
+        "cross_tier_comparison": cross_tier,
         "tools": summary_by_tool,
         "by_provider": summary_by_provider,
         "by_category": summary_by_category,
     }
+    if cross_tier:
+        result["cross_tier_warning"] = (
+            "Candidate and baseline tools were run on different model tiers; "
+            "not an apples-to-apples Gate 1 certification."
+        )
 
     if systems_report_path is not None and systems_report_path.is_file():
         sys_rep = json.loads(systems_report_path.read_text(encoding="utf-8"))
@@ -942,9 +1516,22 @@ def main(argv: list[str] | None = None) -> int:
     )
     p_init.add_argument("--tasks", nargs="+", default=None)
     p_init.add_argument("--providers", nargs="+", default=["claude", "codex", "agy"])
-    p_init.add_argument("--claude-model", default=DEFAULT_PROVIDER_MODELS["claude"])
-    p_init.add_argument("--codex-model", default=DEFAULT_PROVIDER_MODELS["codex"])
-    p_init.add_argument("--agy-model", default=DEFAULT_PROVIDER_MODELS["agy"])
+    p_init.add_argument(
+        "--tier",
+        choices=("flagship", "fast"),
+        default="flagship",
+    )
+    p_init.add_argument("--effort", choices=("low", "medium", "high"), default=None)
+    p_init.add_argument("--claude-model", default=None)
+    p_init.add_argument("--codex-model", default=None)
+    p_init.add_argument("--agy-model", default=None)
+    p_init.add_argument("--reuse-baselines", type=Path, default=None)
+    p_init.add_argument(
+        "--reuse-tools",
+        nargs="+",
+        default=["chrome-html", "python-pptx"],
+    )
+    p_init.add_argument("--allow-cross-tier-baselines", action="store_true")
     p_init.add_argument(
         "--out",
         type=Path,
@@ -966,6 +1553,9 @@ def main(argv: list[str] | None = None) -> int:
     p_run.add_argument("--sculta-bin", type=Path, default=None)
     p_run.add_argument("--chrome-bin", type=Path, default=None)
     p_run.add_argument("--pptx-py", type=Path, default=None)
+    p_run.add_argument("--effort", choices=("low", "medium", "high"), default=None)
+    p_run.add_argument("--max-budget-usd", type=float, default=None)
+    p_run.add_argument("--parallel-providers", action="store_true")
     p_run.add_argument("--rerun-failed", action="store_true")
     p_run.add_argument("--force", action="store_true")
     p_run.add_argument("--dry-run", action="store_true")
@@ -987,6 +1577,9 @@ def main(argv: list[str] | None = None) -> int:
         default="cross-provider",
     )
     p_judge.add_argument("--judges", nargs="+", default=None)
+    p_judge.add_argument("--tier", choices=("flagship", "fast"), default=None)
+    p_judge.add_argument("--judges-per-package", type=int, default=None)
+    p_judge.add_argument("--parallel-judges", action="store_true")
     p_judge.add_argument("--claude-judge-model", default=None)
     p_judge.add_argument("--codex-judge-model", default=None)
     p_judge.add_argument("--agy-judge-model", default=None)
@@ -1009,20 +1602,58 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(raw_argv)
 
     if args.cmd == "init":
+        if args.reuse_baselines is not None:
+            if _is_same_dir(args.out.parent, args.reuse_baselines.parent):
+                print(
+                    f"Error: --out and --reuse-baselines cannot share panel directory `{args.out.resolve().parent}`",
+                    file=sys.stderr,
+                )
+                return 2
+        overrides = {
+            k: v
+            for k, v in (
+                ("claude", args.claude_model),
+                ("codex", args.codex_model),
+                ("agy", args.agy_model),
+            )
+            if v is not None
+        }
         manifest = build_panel_manifest(
             suite_path=args.suite,
             subset=args.subset,
             explicit_tasks=args.tasks,
             providers=args.providers,
-            provider_models={
-                "claude": args.claude_model,
-                "codex": args.codex_model,
-                "agy": args.agy_model,
-            },
+            provider_models=overrides or None,
+            tier=args.tier,
+            effort=args.effort,
         )
+        existed_before = args.out.exists()
+        old_bytes = args.out.read_bytes() if existed_before else None
         _atomic_write_json(args.out, manifest)
+        if args.reuse_baselines is not None:
+            try:
+                reused = reuse_baselines_from_manifest(
+                    args.out,
+                    args.reuse_baselines,
+                    tools=tuple(args.reuse_tools),
+                    allow_model_mismatch=args.allow_cross_tier_baselines,
+                )
+            except (ValueError, OSError, KeyError, json.JSONDecodeError) as exc:
+                if existed_before and old_bytes is not None:
+                    args.out.write_bytes(old_bytes)
+                elif args.out.exists():
+                    args.out.unlink()
+                print(f"Error: baseline reuse failed: {exc}", file=sys.stderr)
+                return 2
+            print(
+                f"Initialized Gate 1 panel manifest (tier={args.tier}, {len(manifest['tasks'])} tasks x "
+                f"{len(manifest['providers'])} providers x {len(TOOLS)} tools = "
+                f"{len(manifest['runs'])} runs) -> {args.out}"
+            )
+            print(json.dumps({"reused_baselines": reused}, indent=2))
+            return 0
         print(
-            f"Initialized Gate 1 panel manifest ({len(manifest['tasks'])} tasks x "
+            f"Initialized Gate 1 panel manifest (tier={args.tier}, {len(manifest['tasks'])} tasks x "
             f"{len(manifest['providers'])} providers x {len(TOOLS)} tools = "
             f"{len(manifest['runs'])} runs) -> {args.out}"
         )
@@ -1039,6 +1670,9 @@ def main(argv: list[str] | None = None) -> int:
             sculta_bin=args.sculta_bin,
             chrome_bin=args.chrome_bin,
             pptx_py=args.pptx_py,
+            effort=args.effort,
+            max_budget_usd=args.max_budget_usd,
+            parallel_providers=args.parallel_providers,
             rerun_failed=args.rerun_failed,
             force=args.force,
             dry_run=args.dry_run,
@@ -1065,6 +1699,9 @@ def main(argv: list[str] | None = None) -> int:
             judge_mode=args.judge_mode,
             judges=args.judges,
             judge_models=jmodels or None,
+            tier=args.tier,
+            judges_per_package=args.judges_per_package,
+            parallel_judges=args.parallel_judges,
             providers=args.provider,
             tasks=args.task,
             timeout_sec=args.timeout_sec,
