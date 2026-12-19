@@ -5,6 +5,7 @@ Checks exported PDFs externally using `pdftotext -bbox-layout` and (by default)
 `pdftoppm` rendered pixel verification for:
 - `EMPTY_DOCUMENT`
 - `MIN_PAGES`
+- `PAGE_COUNT_MISMATCH`
 - `MISSING_TERM`
 - `OVERFLOW`
 - `COLLISION`
@@ -265,6 +266,8 @@ def _extract_bbox_data(
     min_pages: int | None = None,
     required_terms: Sequence[str] | None = None,
     min_font_pt: float | None = None,
+    *,
+    expected_pages: int | None = None,
 ) -> tuple[dict, list[tuple[float, float, list[WordBox]]]]:
     try:
         root = ET.fromstring(xml_text)
@@ -420,6 +423,18 @@ def _extract_bbox_data(
             }
         )
 
+    if expected_pages is not None and page_count != expected_pages:
+        errors.append(
+            {
+                "code": "PAGE_COUNT_MISMATCH",
+                "severity": "error",
+                "page": page_count,
+                "measured": float(page_count),
+                "limit": float(expected_pages),
+                "message": f"PDF has {page_count} pages, expected exactly {expected_pages}.",
+            }
+        )
+
     if required_terms:
         joined = re.sub(r"\s+", " ", " ".join(all_words_text)).lower()
         for term in required_terms:
@@ -449,6 +464,8 @@ def grade_bbox_xml(
     min_pages: int | None = None,
     required_terms: Sequence[str] | None = None,
     min_font_pt: float | None = None,
+    *,
+    expected_pages: int | None = None,
 ) -> dict:
     """Grades `pdftotext -bbox-layout` XHTML output independently of the PDF producer."""
     verdict, _ = _extract_bbox_data(
@@ -456,6 +473,7 @@ def grade_bbox_xml(
         min_pages=min_pages,
         required_terms=required_terms,
         min_font_pt=min_font_pt,
+        expected_pages=expected_pages,
     )
     return verdict
 
@@ -583,6 +601,8 @@ def grade_pdf(
     required_terms: Sequence[str] | None = None,
     min_font_pt: float | None = None,
     check_pixels: bool = True,
+    *,
+    expected_pages: int | None = None,
 ) -> dict:
     """Runs `pdftotext -bbox-layout` (and optional `pdftoppm` pixel verification) on `pdf_path`."""
     if not pdf_path.is_file():
@@ -603,6 +623,7 @@ def grade_pdf(
         min_pages=min_pages,
         required_terms=required_terms,
         min_font_pt=min_font_pt,
+        expected_pages=expected_pages,
     )
 
     if check_pixels and page_records:
@@ -646,6 +667,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Minimum expected page count",
     )
     parser.add_argument(
+        "--expected-pages",
+        type=int,
+        help="Require exactly this positive number of pages",
+    )
+    parser.add_argument(
         "--min-font-pt",
         type=float,
         default=None,
@@ -663,6 +689,8 @@ def main(argv: list[str] | None = None) -> int:
         help="Skip rendered `pdftoppm` pixel contrast verification",
     )
     args = parser.parse_args(argv)
+    if args.expected_pages is not None and args.expected_pages < 1:
+        parser.error("--expected-pages must be a positive integer")
 
     try:
         verdict = grade_pdf(
@@ -671,6 +699,7 @@ def main(argv: list[str] | None = None) -> int:
             required_terms=args.require_term,
             min_font_pt=args.min_font_pt,
             check_pixels=not args.no_pixels,
+            expected_pages=args.expected_pages,
         )
     except (FileNotFoundError, RuntimeError, ValueError) as exc:
         print(json.dumps({"ok": False, "error": str(exc)}), file=sys.stderr)

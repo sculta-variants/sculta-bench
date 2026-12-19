@@ -21,6 +21,7 @@ Independent external oracle verifiers and funding-gate benchmark suites for the 
 ```bash
 nix develop --command python3 -m unittest discover -s tests -v
 nix develop --command python3 oracles/pdf_oracle.py path/to/output.pdf
+nix develop --command python3 oracles/pdf_oracle.py path/to/fixed-length-deck.pdf --expected-pages 3
 nix develop --command python3 oracles/pptx_oracle.py path/to/output.pptx
 nix develop --command python3 runners/gate1_bench.py --out results/gate1_doc_20_report.json
 

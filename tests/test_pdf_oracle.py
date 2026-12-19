@@ -134,6 +134,30 @@ class PdfOracleTests(unittest.TestCase):
         codes = {err["code"] for err in verdict["errors"]}
         self.assertEqual(codes, {"MIN_PAGES", "MISSING_TERM", "FONT_SIZE_FLOOR"})
 
+    def test_expected_pages_over_under_and_equal(self) -> None:
+        page = """<page width="960.0" height="540.0">
+          <word xMin="36.0" yMin="40.0" xMax="120.0" yMax="52.0">Hello</word>
+        </page>"""
+        xml = f"<doc>{page * 2}</doc>"
+        default_verdict = grade_bbox_xml(xml)
+        self.assertTrue(default_verdict["ok"])
+        self.assertEqual(grade_bbox_xml(xml, 1, ["hello"], 11.0), default_verdict)
+        self.assertEqual(grade_bbox_xml(xml, expected_pages=2), default_verdict)
+
+        for expected_pages in (1, 3):
+            with self.subTest(expected_pages=expected_pages):
+                verdict = grade_bbox_xml(xml, min_pages=1, expected_pages=expected_pages)
+                self.assertFalse(verdict["ok"])
+                self.assertEqual(verdict["pages"], 2)
+                self.assertEqual(len(verdict["errors"]), 1)
+                error = verdict["errors"][0]
+                self.assertEqual(error["code"], "PAGE_COUNT_MISMATCH")
+                self.assertEqual(error["measured"], 2)
+                self.assertEqual(error["limit"], expected_pages)
+
+        verdict = grade_bbox_xml(xml, min_pages=3, expected_pages=2)
+        self.assertEqual([error["code"] for error in verdict["errors"]], ["MIN_PAGES"])
+
     def test_pixel_contrast_verification_passes_high_contrast_and_catches_low(self) -> None:
         # High contrast: dark ink (15, 23, 42) inside word box on white page (248, 250, 252).
         high_png = _make_png(
@@ -156,6 +180,18 @@ class PdfOracleTests(unittest.TestCase):
         self.assertEqual(len(errs), 1)
         self.assertEqual(errs[0]["code"], "CONTRAST")
         self.assertLess(contrast_ratio((209, 213, 219), (255, 255, 255)), 2.0)
+
+    def test_expected_pages_requires_positive_cli_count(self) -> None:
+        for count in ("0", "-1"):
+            with self.subTest(count=count):
+                proc = subprocess.run(
+                    [sys.executable, str(ORACLE_PATH), "unused.pdf", "--expected-pages", count],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(proc.returncode, 2)
+                self.assertIn("--expected-pages must be a positive integer", proc.stderr)
 
     def test_missing_pdf_exits_2(self) -> None:
         proc = subprocess.run(
