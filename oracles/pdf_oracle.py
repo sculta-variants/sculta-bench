@@ -556,21 +556,37 @@ def grade_page_pixels(
         halo_sorted = sorted(halo, key=relative_luminance)
         bg_rgb = halo_sorted[len(halo_sorted) // 2]
 
-        # Sample interior glyph area; take the 2nd highest contrast pixel so
-        # thin anti-aliased strokes are graded on core ink color rather than AA fringe.
-        ratios: list[float] = []
-        step_ix = max(1, (x1 - x0) // 16)
-        step_iy = max(1, (y1 - y0) // 10)
+        # Scan interior pixels densely (1x1 up to 16,384 px) to avoid horizontal
+        # stride Nyquist aliasing on monospace words, tracking the 2nd highest contrast
+        # pixel with early exit once the floor is cleared.
+        limit = WCAG_AA_LARGE if word.height >= 14.0 else WCAG_AA_NORMAL_RASTER
+        box_w = x1 - x0
+        box_h = y1 - y0
+        if box_w * box_h <= 16384:
+            step_ix = 1
+            step_iy = 1
+        else:
+            step_ix = 2
+            step_iy = 2
+        best_1 = 1.0
+        best_2 = 1.0
+        passed = False
         for py in range(y0, y1, step_iy):
             for px in range(x0, x1, step_ix):
-                ratios.append(contrast_ratio(img.pixel_at(px, py), bg_rgb))
-
-        if not ratios:
+                r = contrast_ratio(img.pixel_at(px, py), bg_rgb)
+                if r >= best_1:
+                    best_2 = best_1
+                    best_1 = r
+                elif r > best_2:
+                    best_2 = r
+                if best_2 + 1e-6 >= limit:
+                    passed = True
+                    break
+            if passed:
+                break
+        if passed:
             continue
-        ratios.sort(reverse=True)
-        peak_ratio = ratios[min(1, len(ratios) - 1)]
-
-        limit = WCAG_AA_LARGE if word.height >= 14.0 else WCAG_AA_NORMAL_RASTER
+        peak_ratio = best_2 if (box_w * box_h) >= 2 else best_1
         if peak_ratio + 1e-6 < limit:
             bucket = (int(word.x0 // 20), int(word.y0 // 12))
             if bucket in flagged_positions:

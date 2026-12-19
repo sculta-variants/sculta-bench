@@ -181,6 +181,33 @@ class PdfOracleTests(unittest.TestCase):
         self.assertEqual(errs[0]["code"], "CONTRAST")
         self.assertLess(contrast_ratio((209, 213, 219), (255, 255, 255)), 2.0)
 
+    def test_pixel_contrast_no_monospace_nyquist_aliasing(self) -> None:
+        # 170x22 word box with 2px strokes repeating every 10px: old step_ix=170//16=10 missed all ink.
+        word = WordBox(page=1, text=".sculta-meta.json", x0=20.0, y0=18.0, x1=190.0, y1=40.0)
+        bg = (241, 245, 249)
+        dark_ink = (15, 23, 42)
+        pale_ink = (209, 213, 219)
+
+        high_png = _make_png(
+            220,
+            60,
+            lambda x, y: dark_ink
+            if (20 <= x < 190 and 20 <= y < 38 and (x - 20) % 10 in (3, 4))
+            else bg,
+        )
+        self.assertEqual(grade_page_pixels(decode_png_rgb(high_png), 1, 220.0, 60.0, [word]), [])
+
+        low_png = _make_png(
+            220,
+            60,
+            lambda x, y: pale_ink
+            if (20 <= x < 190 and 20 <= y < 38 and (x - 20) % 10 in (3, 4))
+            else bg,
+        )
+        errs = grade_page_pixels(decode_png_rgb(low_png), 1, 220.0, 60.0, [word])
+        self.assertEqual(len(errs), 1)
+        self.assertEqual(errs[0]["code"], "CONTRAST")
+
     def test_expected_pages_requires_positive_cli_count(self) -> None:
         for count in ("0", "-1"):
             with self.subTest(count=count):
