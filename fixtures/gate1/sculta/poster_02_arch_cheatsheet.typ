@@ -19,7 +19,7 @@
     ]
   ][
     #stack(gap: 10pt)[
-      #figure-ref("assets/arch_pipeline.svg", width: 250pt, caption: "Architecture overview via #figure-ref")
+      #figure-ref("assets/arch_pipeline.svg", width: 100%, caption: "Architecture overview via #figure-ref")
       #callout(tone: "info")[Verify all outputs cleanly with `sculta-doc eval` before export.]
     ]
   ]

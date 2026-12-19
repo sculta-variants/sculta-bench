@@ -13,7 +13,7 @@
   #cols(gutter: 18pt, widths: (58fr, 42fr))[
     #figure-ref("assets/metrics_bar.svg", caption: "Treatment vs Control completion quality comparison")
   ][
-    #card(title: "Statistically Clean Improvement")[Oracle Defect rate dropped from 24% to 0% with a -68% completion-token Delta across 20 tasks.]
+    #card(title: "Statistically Clean Improvement", accent: "accent")[Oracle Defect rate dropped from 24% to 0% with a -68% completion-token Delta across 20 tasks.]
   ]
 ]
 ]

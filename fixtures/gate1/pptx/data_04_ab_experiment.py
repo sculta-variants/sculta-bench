@@ -167,7 +167,10 @@ def main(out_path: str) -> None:
                 left_w = usable_w * 0.56
                 right_x = 36.0 + left_w + 18.0
                 right_w = usable_w - left_w - 18.0
-                png_name = s["asset"].replace(".svg", ".png")
+                asset_name = s["asset"]
+                if TASK["theme"].endswith("-dark") and asset_name.endswith(".svg") and not asset_name.endswith("_dark.svg"):
+                    asset_name = asset_name[:-4] + "_dark.svg"
+                png_name = asset_name.replace(".svg", ".png")
                 img_h = min(avail_h - 40.0, left_w * 270.0 / 480.0)
                 img_w = img_h * 480.0 / 270.0
                 sl.shapes.add_picture(str(ASSETS_DIR / png_name), Pt(36), Pt(y0), width=Pt(img_w), height=Pt(img_h))

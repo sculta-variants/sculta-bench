@@ -202,9 +202,11 @@ Hard Requirements:
 
     if tool == "sculta-doc":
         tool_guide = f"""Tooling (`Sculta-Doc`):
-- Write Typst source to `./doc.typ` importing `#import "@sculta/doc:0.1.0": *` (do NOT hand-roll raw unstyled Typst when `@sculta/doc` provides `#doc-setup`, `#slide`, `#section-page`, `#cols`, `#stack`, `#card`, `#metric`, `#callout`, `#comparison`, `#table-clean`, `#figure-ref`, `#grid`, etc.).
-- Check available helpers/formats/themes via the `sculta_doc` MCP tool `inspect` (`topic="primitives"`, `"themes"`, `"layouts"`, `"lints"`, `"sidecars"`, `"versioning"`) or `{bins["sculta_bin"]} inspect --topic primitives` if unsure of signatures.
-- Compile, lint, and render visual contact-sheet proof using the `sculta_doc` MCP tool `eval` (`out: ["output.pdf", "proof_grid.png"]`, `pages: "grid"`, `strict: true`) or CLI:
+- Start with one quick call to `inspect(topic="recipes")` (or `{bins["sculta_bin"]} spec --topic recipes`) for layout budgets, gotchas, and copy-ready skeletons.
+- Write Typst source to `./doc.typ` importing `#import "@sculta/doc:0.1.0": *` (prefer `@sculta/doc` primitives: `#doc-setup`, `#cover-slide`, `#slide`, `#section-page`, `#cols`, `#grid`, `#stack`, `#card(variant: "flat"|"panel", accent:)`, `#metric`, `#badge`, `#bar-chart`, `#timeline`, `#callout`, `#comparison`, `#table-clean`, `#figure-ref`).
+- Check exact signatures/themes/lint rules via `inspect` (`topic="recipes"`, `"primitives"`, `"themes"`, `"layouts"`, `"lints"`, `"sidecars"`, `"versioning"`) if needed.
+- On dark themes (`slate-dark`, `midnight-dark`), prefer dark asset variants (`*_dark.svg`) in `./assets/` or `#figure-ref(..., frame: true)`.
+- Compile, lint, and render visual contact-sheet proof in one call using `sculta_doc` MCP tool `eval` (`out: ["output.pdf", "proof_grid.png"]`, `pages: "grid"`, `strict: true`) or CLI:
   `{bins["sculta_bin"]} eval ./doc.typ --out ./output.pdf --out ./proof_grid.png --pages grid`
 - Inspect the rendered PNG proof and any structured lint diagnostics (`OVERFLOW`, `COLLISION`, `CONTRAST`, `TYPOGRAPHY`, `ALIGNMENT`, `ASSET_INTEGRITY`, `REPRODUCIBILITY`), fixing `./doc.typ` until strict lint passes cleanly (`ok: true`, `errors: 0`).
 - If the task asks for a finalized version-locked document (`status: "final"`), invoke `tx(action="finalize")` / `{bins["sculta_bin"]} finalize ./doc.typ` after writing `./doc.typ` and before final export.

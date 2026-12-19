@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270" viewBox="0 0 480 270" font-family="IBM Plex Sans, Helvetica, sans-serif">
+  <rect width="480" height="270" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1.5"/>
+  <text x="24" y="32" font-size="18" font-weight="700" fill="#f8fafc">Compile + Proof Latency (ms)</text>
+  <line x1="64" y1="212" x2="452" y2="212" stroke="#64748b" stroke-width="1.5"/>
+  <line x1="64" y1="162" x2="452" y2="162" stroke="#334155" stroke-width="1"/>
+  <line x1="64" y1="112" x2="452" y2="112" stroke="#334155" stroke-width="1"/>
+  <line x1="64" y1="62" x2="452" y2="62" stroke="#334155" stroke-width="1"/>
+  <text x="56" y="218" text-anchor="end" font-size="15" fill="#cbd5e1">0</text>
+  <text x="56" y="168" text-anchor="end" font-size="15" fill="#cbd5e1">300</text>
+  <text x="56" y="118" text-anchor="end" font-size="15" fill="#cbd5e1">600</text>
+  <text x="56" y="68" text-anchor="end" font-size="15" fill="#cbd5e1">900</text>
+  <rect x="92" y="204" width="90" height="8" rx="3" fill="#38bdf8"/>
+  <text x="137" y="194" text-anchor="middle" font-size="16" font-weight="700" fill="#38bdf8">4.2 ms</text>
+  <text x="137" y="242" text-anchor="middle" font-size="15" font-weight="700" fill="#f8fafc">Sculta-Doc</text>
+  <rect x="214" y="193" width="90" height="19" rx="3" fill="#94a3b8"/>
+  <text x="259" y="183" text-anchor="middle" font-size="16" font-weight="700" fill="#f8fafc">113 ms</text>
+  <text x="259" y="242" text-anchor="middle" font-size="15" font-weight="700" fill="#f8fafc">PPTX</text>
+  <rect x="336" y="62" width="90" height="150" rx="3" fill="#f87171"/>
+  <text x="381" y="54" text-anchor="middle" font-size="16" font-weight="700" fill="#f87171">899 ms</text>
+  <text x="381" y="242" text-anchor="middle" font-size="15" font-weight="700" fill="#f8fafc">Chrome</text>
+</svg>

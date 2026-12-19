@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270" viewBox="0 0 480 270" font-family="IBM Plex Sans, Helvetica, sans-serif">
+  <defs>
+    <marker id="arr_d" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#94a3b8"/>
+    </marker>
+    <marker id="arrb_d" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#60a5fa"/>
+    </marker>
+  </defs>
+  <rect width="480" height="270" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1.5"/>
+  <text x="24" y="32" font-size="18" font-weight="700" fill="#f8fafc">Sculta-Doc Pipeline</text>
+  <rect x="20" y="74" width="120" height="114" rx="8" fill="#172a46" stroke="#60a5fa" stroke-width="1.8"/>
+  <text x="80" y="122" text-anchor="middle" font-size="17" font-weight="700" fill="#f8fafc">Typst</text>
+  <text x="80" y="148" text-anchor="middle" font-size="15" fill="#cbd5e1">Host</text>
+  <rect x="172" y="74" width="128" height="114" rx="8" fill="#172a46" stroke="#60a5fa" stroke-width="1.8"/>
+  <text x="236" y="122" text-anchor="middle" font-size="17" font-weight="700" fill="#f8fafc">Frame</text>
+  <text x="236" y="148" text-anchor="middle" font-size="15" fill="#cbd5e1">Linter</text>
+  <rect x="332" y="54" width="128" height="72" rx="8" fill="#0f172a" stroke="#94a3b8" stroke-width="1.6"/>
+  <text x="396" y="86" text-anchor="middle" font-size="16" font-weight="700" fill="#f8fafc">PDF / PNG</text>
+  <text x="396" y="110" text-anchor="middle" font-size="15" fill="#cbd5e1">Proof</text>
+  <rect x="332" y="146" width="128" height="72" rx="8" fill="#0f172a" stroke="#94a3b8" stroke-width="1.6"/>
+  <text x="396" y="178" text-anchor="middle" font-size="16" font-weight="700" fill="#f8fafc">Sidecar</text>
+  <text x="396" y="202" text-anchor="middle" font-size="15" fill="#cbd5e1">Meta JSON</text>
+  <line x1="140" y1="131" x2="168" y2="131" stroke="#60a5fa" stroke-width="2.4" marker-end="url(#arrb_d)"/>
+  <polyline points="300,131 316,131 316,90 328,90" fill="none" stroke="#94a3b8" stroke-width="2.2" marker-end="url(#arr_d)"/>
+  <polyline points="300,131 316,131 316,182 328,182" fill="none" stroke="#94a3b8" stroke-width="2.2" marker-end="url(#arr_d)"/>
+  <text x="240" y="248" text-anchor="middle" font-size="15" fill="#cbd5e1">CoW Rollback (exit 3)</text>
+</svg>

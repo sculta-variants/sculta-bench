@@ -3,7 +3,7 @@
   "producer": {
     "tool": "sculta-viz",
     "version": "0.1.0",
-    "source_sha256": "f1b4eb0bf8777e46731b9a330603943c62bfd02465c3187f26118f08b875e997"
+    "source_sha256": "61e0a274cc69d4d5f18a8e7cca763e3dc59775c5e7704c8662c9169ac555e7bb"
   },
   "artifact_path": "latency_chart.svg",
   "format": "svg",
@@ -19,26 +19,26 @@
   "semantic_anchors": {
     "sculta_bar": {
       "bbox": [
-        88.0,
-        196.0,
-        172.0,
-        220.0
+        100.0,
+        206.0,
+        184.0,
+        214.0
       ],
       "center": [
-        130.0,
-        208.0
+        142.0,
+        210.0
       ]
     },
     "chrome_bar": {
       "bbox": [
-        316.0,
-        48.0,
-        400.0,
-        220.0
+        332.0,
+        64.0,
+        416.0,
+        214.0
       ],
       "center": [
-        358.0,
-        134.0
+        374.0,
+        139.0
       ]
     }
   },

@@ -5,7 +5,7 @@
 #v(6pt)
 #text(size: 10.5pt)[Release Bill of Materials (BOM) for the REV-B sensor hub, paired with 6061-T6 CNC Enclosure tolerances and PCB USB port keepout rules.]
 #v(10pt)
-#cols(gutter: 14pt, widths: (42fr, 58fr))[#card(title: "Enclosure Tolerances")[External CNC Enclosure rails maintain +-0.10mm clearance around the primary USB Type-C receptacle cutout.]][#figure-ref("assets/arch_pipeline.svg", width: 250pt, caption: "Hardware assembly signal and mechanical Verification flow")]
+#cols(gutter: 14pt, widths: (42fr, 58fr))[#card(title: "Enclosure Tolerances")[External CNC Enclosure rails maintain +-0.10mm clearance around the primary USB Type-C receptacle cutout.]][#figure-ref("assets/arch_pipeline.svg", width: 100%, caption: "Hardware assembly signal and mechanical Verification flow")]
 #v(10pt)
 #table-clean(headers: ("RefDes", "Part", "Qty", "Unit Cost"), rows: (("U1", "STM32U585RIT6 MCU", "1", "$4.85"), ("J1", "USB Type-C Receptacle", "1", "$0.92"), ("U2", "Buck Converter 3V3", "1", "$1.14")))
 #v(10pt)

@@ -1,0 +1,50 @@
+{
+  "schema_version": "1.0",
+  "producer": {
+    "tool": "sculta-2d",
+    "version": "0.1.0",
+    "source_sha256": "cc6292c651ea5155d5d61e576bf262c78ab06d922418e44a39fac7cbd4929376"
+  },
+  "artifact_path": "arch_pipeline_dark.svg",
+  "format": "svg",
+  "units": "pt",
+  "bounds": {
+    "width": 480.0,
+    "height": 270.0,
+    "intrinsic_px": [
+      960,
+      540
+    ]
+  },
+  "semantic_anchors": {
+    "typst_host": {
+      "bbox": [
+        22.0,
+        88.0,
+        124.0,
+        182.0
+      ],
+      "center": [
+        73.0,
+        135.0
+      ]
+    },
+    "frame_linter": {
+      "bbox": [
+        156.0,
+        88.0,
+        280.0,
+        182.0
+      ],
+      "center": [
+        218.0,
+        135.0
+      ]
+    }
+  },
+  "palette_tokens": {
+    "background": "#1e293b",
+    "primary_ink": "#f8fafc",
+    "accent": "#60a5fa"
+  }
+}

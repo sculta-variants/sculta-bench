@@ -1,7 +1,7 @@
 #import "@sculta/doc:0.1.0": *
 
 #doc-setup(format: "deck-16x9", theme: "slate-light", min_font: 11pt)[
-#section-page(title: "Sculta Synthesis Suite", subtitle: "Closed-world deterministic authoring for autonomous coding agents")
+#cover-slide(kicker: "Overview", title: "Sculta Synthesis Suite", subtitle: "Closed-world deterministic authoring for autonomous coding agents")
 
 #slide(title: "Why Agent Documents Fail Today", kicker: "Problem")[
   #stack(gap: 12pt)[
@@ -22,7 +22,7 @@
   #cols(gutter: 18pt, widths: (58fr, 42fr))[
     #figure-ref("assets/arch_pipeline.svg", caption: "Closed-world Typst host and Frame-tree check flow")
   ][
-    #card(title: "Zero-ML Geometric Inspection")[Compiles native Typst ASTs in memory and inspects resolved axis-aligned boxes before pixel rasterization.]
+    #card(title: "Zero-ML Geometric Inspection", accent: "accent")[Compiles native Typst ASTs in memory and inspects resolved axis-aligned boxes before pixel rasterization.]
   ]
 ]
 

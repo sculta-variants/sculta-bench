@@ -1,7 +1,7 @@
 #import "@sculta/doc:0.1.0": *
 
 #doc-setup(format: "deck-16x9", theme: "slate-dark", min_font: 11pt)[
-#section-page(title: "Sculta-Doc v1.0 Launch", subtitle: "Sub-30 ms deterministic deck synthesis for AI agents (Available now under AGPL-3.0)")
+#cover-slide(kicker: "Overview", title: "Sculta-Doc v1.0 Launch", subtitle: "Sub-30 ms deterministic deck synthesis for AI agents (Available now under AGPL-3.0)")
 
 #slide(title: "Engineered for Agent Reliability", kicker: "Highlights")[
   #stack(gap: 12pt)[

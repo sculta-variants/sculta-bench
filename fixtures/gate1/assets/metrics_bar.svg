@@ -1,6 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270" viewBox="0 0 480 270">
-  <rect width="480" height="270" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
-  <rect x="44" y="42" width="380" height="38" rx="4" fill="#1d4ed8"/>
-  <rect x="44" y="108" width="290" height="38" rx="4" fill="#0f766e"/>
-  <rect x="44" y="174" width="180" height="38" rx="4" fill="#475569"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270" viewBox="0 0 480 270" font-family="IBM Plex Sans, Helvetica, sans-serif">
+  <rect width="480" height="270" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="24" y="34" font-size="18" font-weight="700" fill="#0f172a">Oracle Pass Rate (Gate 1)</text>
+  <text x="24" y="76" font-size="16" font-weight="600" fill="#0f172a">Sculta-Doc</text>
+  <text x="456" y="76" text-anchor="end" font-size="16" font-weight="700" fill="#1d4ed8">95.8%</text>
+  <rect x="24" y="84" width="432" height="24" rx="4" fill="#f1f5f9"/>
+  <rect x="24" y="84" width="414" height="24" rx="4" fill="#1d4ed8"/>
+  <text x="24" y="140" font-size="16" font-weight="600" fill="#0f172a">Chrome PDF</text>
+  <text x="456" y="140" text-anchor="end" font-size="16" font-weight="700" fill="#0f766e">62.5%</text>
+  <rect x="24" y="148" width="432" height="24" rx="4" fill="#f1f5f9"/>
+  <rect x="24" y="148" width="270" height="24" rx="4" fill="#0f766e"/>
+  <text x="24" y="204" font-size="16" font-weight="600" fill="#0f172a">python-pptx</text>
+  <text x="456" y="204" text-anchor="end" font-size="16" font-weight="700" fill="#475569">25.0%</text>
+  <rect x="24" y="212" width="432" height="24" rx="4" fill="#f1f5f9"/>
+  <rect x="24" y="212" width="108" height="24" rx="4" fill="#475569"/>
 </svg>

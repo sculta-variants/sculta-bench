@@ -3,7 +3,7 @@
   "producer": {
     "tool": "sculta-2d",
     "version": "0.1.0",
-    "source_sha256": "3b80a46939cd8bad4ca09b37f08272ffde58ad81f524d4b113331ebe26a7a36f"
+    "source_sha256": "089897a59876862e2eac60cff1c17086b02415bebe3adfa09094a5fad26e2a44"
   },
   "artifact_path": "arch_pipeline.svg",
   "format": "svg",
@@ -19,13 +19,13 @@
   "semantic_anchors": {
     "typst_host": {
       "bbox": [
-        28.0,
+        22.0,
         88.0,
         124.0,
         182.0
       ],
       "center": [
-        76.0,
+        73.0,
         135.0
       ]
     },

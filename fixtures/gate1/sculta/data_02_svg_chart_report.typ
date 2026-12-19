@@ -5,7 +5,7 @@
   #cols(gutter: 18pt, widths: (58fr, 42fr))[
     #figure-ref("assets/latency_chart.svg", caption: "External SVG latency bar chart (p50 ms lower is better)")
   ][
-    #card(title: "Sidecar Provenance Check")[This Chart embeds a pre-exported SVG validated by its .sculta-meta.json Sidecar for 16:9 bounds and palette parity.]
+    #card(title: "Sidecar Provenance Check", accent: "accent")[This Chart embeds a pre-exported SVG validated by its .sculta-meta.json Sidecar for 16:9 bounds and palette parity.]
   ]
 ]
 
@@ -13,7 +13,7 @@
   #cols(gutter: 18pt, widths: (58fr, 42fr))[
     #figure-ref("assets/arch_pipeline.svg", caption: "External SVG system diagram from Sculta-2D")
   ][
-    #card(title: "Bounded Memory Throughput")[The architecture Diagram links Frame extraction directly to deterministic linting at high single-binary Throughput.]
+    #card(title: "Bounded Memory Throughput", accent: "accent")[The architecture Diagram links Frame extraction directly to deterministic linting at high single-binary Throughput.]
   ]
 ]
 ]

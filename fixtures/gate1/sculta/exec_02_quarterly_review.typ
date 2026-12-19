@@ -1,7 +1,7 @@
 #import "@sculta/doc:0.1.0": *
 
 #doc-setup(format: "deck-16x9", theme: "slate-light", min_font: 11pt)[
-#section-page(title: "Q4 Quarterly Business Review", subtitle: "Operational velocity, Net Retention, and Q1 execution readiness")
+#cover-slide(kicker: "Overview", title: "Q4 Quarterly Business Review", subtitle: "Operational velocity, Net Retention, and Q1 execution readiness")
 
 #slide(title: "Annual Recurring Revenue Growth", kicker: "Financials")[
   #stack(gap: 12pt)[
@@ -22,7 +22,7 @@
   #cols(gutter: 18pt, widths: (58fr, 42fr))[
     #figure-ref("assets/metrics_bar.svg", caption: "Q4 Pipeline attainment by deployment tier")
   ][
-    #card(title: "Qualified Pipeline Conversion")[North America and EU Pipeline closed at 31% win rate after cutting agent doc verification latency.]
+    #card(title: "Qualified Pipeline Conversion", accent: "accent")[North America and EU Pipeline closed at 31% win rate after cutting agent doc verification latency.]
   ]
 ]
 

@@ -1,10 +1,28 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270" viewBox="0 0 480 270">
-  <rect width="480" height="270" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
-  <rect x="28" y="88" width="96" height="94" rx="6" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2"/>
-  <rect x="156" y="88" width="124" height="94" rx="6" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2"/>
-  <rect x="312" y="46" width="136" height="72" rx="6" fill="#f1f5f9" stroke="#0f172a" stroke-width="2"/>
-  <rect x="312" y="152" width="136" height="72" rx="6" fill="#f1f5f9" stroke="#0f172a" stroke-width="2"/>
-  <line x1="124" y1="135" x2="156" y2="135" stroke="#1d4ed8" stroke-width="3"/>
-  <polyline points="280,135 296,135 296,82 312,82" fill="none" stroke="#0f172a" stroke-width="2.5"/>
-  <polyline points="280,135 296,135 296,188 312,188" fill="none" stroke="#0f172a" stroke-width="2.5"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270" viewBox="0 0 480 270" font-family="IBM Plex Sans, Helvetica, sans-serif">
+  <defs>
+    <marker id="arr_l" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f172a"/>
+    </marker>
+    <marker id="arrb_l" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1d4ed8"/>
+    </marker>
+  </defs>
+  <rect width="480" height="270" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="24" y="32" font-size="18" font-weight="700" fill="#0f172a">Sculta-Doc Pipeline</text>
+  <rect x="20" y="74" width="120" height="114" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.8"/>
+  <text x="80" y="122" text-anchor="middle" font-size="17" font-weight="700" fill="#0f172a">Typst</text>
+  <text x="80" y="148" text-anchor="middle" font-size="15" fill="#475569">Host</text>
+  <rect x="172" y="74" width="128" height="114" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.8"/>
+  <text x="236" y="122" text-anchor="middle" font-size="17" font-weight="700" fill="#0f172a">Frame</text>
+  <text x="236" y="148" text-anchor="middle" font-size="15" fill="#475569">Linter</text>
+  <rect x="332" y="54" width="128" height="72" rx="8" fill="#f1f5f9" stroke="#0f172a" stroke-width="1.6"/>
+  <text x="396" y="86" text-anchor="middle" font-size="16" font-weight="700" fill="#0f172a">PDF / PNG</text>
+  <text x="396" y="110" text-anchor="middle" font-size="15" fill="#475569">Proof</text>
+  <rect x="332" y="146" width="128" height="72" rx="8" fill="#f1f5f9" stroke="#0f172a" stroke-width="1.6"/>
+  <text x="396" y="178" text-anchor="middle" font-size="16" font-weight="700" fill="#0f172a">Sidecar</text>
+  <text x="396" y="202" text-anchor="middle" font-size="15" fill="#475569">Meta JSON</text>
+  <line x1="140" y1="131" x2="168" y2="131" stroke="#1d4ed8" stroke-width="2.4" marker-end="url(#arrb_l)"/>
+  <polyline points="300,131 316,131 316,90 328,90" fill="none" stroke="#0f172a" stroke-width="2.2" marker-end="url(#arr_l)"/>
+  <polyline points="300,131 316,131 316,182 328,182" fill="none" stroke="#0f172a" stroke-width="2.2" marker-end="url(#arr_l)"/>
+  <text x="240" y="248" text-anchor="middle" font-size="15" fill="#475569">CoW Rollback (exit 3)</text>
 </svg>

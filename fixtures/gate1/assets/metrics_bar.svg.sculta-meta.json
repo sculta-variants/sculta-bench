@@ -3,7 +3,7 @@
   "producer": {
     "tool": "sculta-viz",
     "version": "0.1.0",
-    "source_sha256": "96c7a248a207a7cdae6797090361fa52cb6abdf044282b7e9df48d913594a626"
+    "source_sha256": "3454266333c189bc827c129afc2d119fed0957c97bfd14c350c31cf05890641a"
   },
   "artifact_path": "metrics_bar.svg",
   "format": "svg",
@@ -19,14 +19,14 @@
   "semantic_anchors": {
     "series_primary": {
       "bbox": [
-        44.0,
-        42.0,
-        424.0,
-        80.0
+        24.0,
+        80.0,
+        438.0,
+        106.0
       ],
       "center": [
-        234.0,
-        61.0
+        231.0,
+        93.0
       ]
     }
   },

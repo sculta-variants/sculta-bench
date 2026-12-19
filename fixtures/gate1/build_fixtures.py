@@ -74,139 +74,223 @@ def _draw_rect(
             buf[off + 2] = b
 
 
+def _render_svg_to_png(svg_path: Path, png_path: Path, fallback_bytes: bytes) -> bytes:
+    sculta_bin = ROOT.parent / "sculta-doc" / "target" / "release" / "sculta-doc"
+    if not sculta_bin.is_file():
+        return fallback_bytes
+    import subprocess
+    import tempfile
+
+    typ = f'#set page(width: 480pt, height: 270pt, margin: 0pt)\n#image("{svg_path.name}", width: 100%, height: 100%)\n'
+    with tempfile.NamedTemporaryFile(suffix=".png", dir=svg_path.parent, delete=False) as tf:
+        tmp_png = Path(tf.name)
+    try:
+        res = subprocess.run(
+            [
+                str(sculta_bin),
+                "eval",
+                "-",
+                "--no-lint",
+                "--no-strict",
+                "--root",
+                str(svg_path.parent),
+                "--out",
+                str(tmp_png),
+                "--size",
+                "960",
+            ],
+            input=typ.encode("utf-8"),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+        sidecar_tmp = Path(f"{tmp_png}.sculta-meta.json")
+        if sidecar_tmp.exists():
+            sidecar_tmp.unlink()
+        if res.returncode == 0 and tmp_png.is_file() and tmp_png.stat().st_size > 0:
+            return tmp_png.read_bytes()
+    finally:
+        if tmp_png.exists():
+            tmp_png.unlink()
+    return fallback_bytes
+
+
+def _asset_for_theme(asset_name: str, theme: str) -> str:
+    if theme.endswith("-dark") and asset_name.endswith(".svg") and not asset_name.endswith("_dark.svg"):
+        return asset_name[:-4] + "_dark.svg"
+    return asset_name
+
+
 def _generate_assets() -> None:
     for d in (ASSETS_DIR, SCULTA_ASSETS_DIR):
         d.mkdir(parents=True, exist_ok=True)
 
-    # 1. latency_chart (480x270 pt SVG, 960x540 PNG)
-    latency_svg = """<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270" viewBox="0 0 480 270">
-  <rect width="480" height="270" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
-  <line x1="56" y1="220" x2="444" y2="220" stroke="#94a3b8" stroke-width="2"/>
-  <line x1="56" y1="165" x2="444" y2="165" stroke="#e2e8f0" stroke-width="1"/>
-  <line x1="56" y1="110" x2="444" y2="110" stroke="#e2e8f0" stroke-width="1"/>
-  <line x1="56" y1="55" x2="444" y2="55" stroke="#e2e8f0" stroke-width="1"/>
-  <rect x="88" y="196" width="84" height="24" rx="4" fill="#1d4ed8"/>
-  <rect x="202" y="148" width="84" height="72" rx="4" fill="#64748b"/>
-  <rect x="316" y="48" width="84" height="172" rx="4" fill="#0f172a"/>
+    def build_latency_svg(dark: bool) -> str:
+        bg = "#1e293b" if dark else "#ffffff"
+        border = "#334155" if dark else "#cbd5e1"
+        title_col = "#f8fafc" if dark else "#0f172a"
+        muted = "#cbd5e1" if dark else "#475569"
+        grid_col = "#334155" if dark else "#e2e8f0"
+        axis_col = "#64748b" if dark else "#94a3b8"
+        b1 = "#38bdf8" if dark else "#1d4ed8"
+        b2 = "#94a3b8" if dark else "#64748b"
+        b3 = "#f87171" if dark else "#0f172a"
+        return f"""<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270" viewBox="0 0 480 270" font-family="IBM Plex Sans, Helvetica, sans-serif">
+  <rect width="480" height="270" rx="8" fill="{bg}" stroke="{border}" stroke-width="1.5"/>
+  <text x="24" y="32" font-size="18" font-weight="700" fill="{title_col}">Compile + Proof Latency (ms)</text>
+  <line x1="64" y1="212" x2="452" y2="212" stroke="{axis_col}" stroke-width="1.5"/>
+  <line x1="64" y1="162" x2="452" y2="162" stroke="{grid_col}" stroke-width="1"/>
+  <line x1="64" y1="112" x2="452" y2="112" stroke="{grid_col}" stroke-width="1"/>
+  <line x1="64" y1="62" x2="452" y2="62" stroke="{grid_col}" stroke-width="1"/>
+  <text x="56" y="218" text-anchor="end" font-size="15" fill="{muted}">0</text>
+  <text x="56" y="168" text-anchor="end" font-size="15" fill="{muted}">300</text>
+  <text x="56" y="118" text-anchor="end" font-size="15" fill="{muted}">600</text>
+  <text x="56" y="68" text-anchor="end" font-size="15" fill="{muted}">900</text>
+  <rect x="92" y="204" width="90" height="8" rx="3" fill="{b1}"/>
+  <text x="137" y="194" text-anchor="middle" font-size="16" font-weight="700" fill="{b1}">4.2 ms</text>
+  <text x="137" y="242" text-anchor="middle" font-size="15" font-weight="700" fill="{title_col}">Sculta-Doc</text>
+  <rect x="214" y="193" width="90" height="19" rx="3" fill="{b2}"/>
+  <text x="259" y="183" text-anchor="middle" font-size="16" font-weight="700" fill="{title_col}">113 ms</text>
+  <text x="259" y="242" text-anchor="middle" font-size="15" font-weight="700" fill="{title_col}">PPTX</text>
+  <rect x="336" y="62" width="90" height="150" rx="3" fill="{b3}"/>
+  <text x="381" y="54" text-anchor="middle" font-size="16" font-weight="700" fill="{b3}">899 ms</text>
+  <text x="381" y="242" text-anchor="middle" font-size="15" font-weight="700" fill="{title_col}">Chrome</text>
 </svg>
 """
-    latency_png_w, latency_png_h = 960, 540
-    lbuf = bytearray([255, 255, 255] * (latency_png_w * latency_png_h))
-    _draw_rect(lbuf, latency_png_w, latency_png_h, 112, 438, 888, 442, (148, 163, 184))
-    _draw_rect(lbuf, latency_png_w, latency_png_h, 176, 392, 344, 438, (29, 78, 216))
-    _draw_rect(lbuf, latency_png_w, latency_png_h, 404, 296, 572, 438, (100, 116, 139))
-    _draw_rect(lbuf, latency_png_w, latency_png_h, 632, 96, 800, 438, (15, 23, 42))
-    latency_png = _encode_png(latency_png_w, latency_png_h, lbuf)
-    latency_meta = {
-        "schema_version": "1.0",
-        "producer": {
-            "tool": "sculta-viz",
-            "version": "0.1.0",
-            "source_sha256": hashlib.sha256(latency_svg.encode()).hexdigest(),
-        },
-        "artifact_path": "latency_chart.svg",
-        "format": "svg",
-        "units": "pt",
-        "bounds": {"width": 480.0, "height": 270.0, "intrinsic_px": [960, 540]},
-        "semantic_anchors": {
-            "sculta_bar": {"bbox": [88.0, 196.0, 172.0, 220.0], "center": [130.0, 208.0]},
-            "chrome_bar": {"bbox": [316.0, 48.0, 400.0, 220.0], "center": [358.0, 134.0]},
-        },
-        "palette_tokens": {
-            "background": "#ffffff",
-            "primary_ink": "#0f172a",
-            "accent": "#1d4ed8",
-        },
-    }
 
-    # 2. arch_pipeline (480x270 pt SVG, 960x540 PNG)
-    arch_svg = """<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270" viewBox="0 0 480 270">
-  <rect width="480" height="270" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
-  <rect x="28" y="88" width="96" height="94" rx="6" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2"/>
-  <rect x="156" y="88" width="124" height="94" rx="6" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2"/>
-  <rect x="312" y="46" width="136" height="72" rx="6" fill="#f1f5f9" stroke="#0f172a" stroke-width="2"/>
-  <rect x="312" y="152" width="136" height="72" rx="6" fill="#f1f5f9" stroke="#0f172a" stroke-width="2"/>
-  <line x1="124" y1="135" x2="156" y2="135" stroke="#1d4ed8" stroke-width="3"/>
-  <polyline points="280,135 296,135 296,82 312,82" fill="none" stroke="#0f172a" stroke-width="2.5"/>
-  <polyline points="280,135 296,135 296,188 312,188" fill="none" stroke="#0f172a" stroke-width="2.5"/>
+    def build_arch_svg(dark: bool) -> str:
+        bg = "#1e293b" if dark else "#ffffff"
+        border = "#334155" if dark else "#cbd5e1"
+        title_col = "#f8fafc" if dark else "#0f172a"
+        muted = "#cbd5e1" if dark else "#475569"
+        box_a = "#172a46" if dark else "#eff6ff"
+        stroke_a = "#60a5fa" if dark else "#1d4ed8"
+        box_b = "#0f172a" if dark else "#f1f5f9"
+        stroke_b = "#94a3b8" if dark else "#0f172a"
+        return f"""<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270" viewBox="0 0 480 270" font-family="IBM Plex Sans, Helvetica, sans-serif">
+  <defs>
+    <marker id="arr_{'d' if dark else 'l'}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="{stroke_b}"/>
+    </marker>
+    <marker id="arrb_{'d' if dark else 'l'}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="{stroke_a}"/>
+    </marker>
+  </defs>
+  <rect width="480" height="270" rx="8" fill="{bg}" stroke="{border}" stroke-width="1.5"/>
+  <text x="24" y="32" font-size="18" font-weight="700" fill="{title_col}">Sculta-Doc Pipeline</text>
+  <rect x="20" y="74" width="120" height="114" rx="8" fill="{box_a}" stroke="{stroke_a}" stroke-width="1.8"/>
+  <text x="80" y="122" text-anchor="middle" font-size="17" font-weight="700" fill="{title_col}">Typst</text>
+  <text x="80" y="148" text-anchor="middle" font-size="15" fill="{muted}">Host</text>
+  <rect x="172" y="74" width="128" height="114" rx="8" fill="{box_a}" stroke="{stroke_a}" stroke-width="1.8"/>
+  <text x="236" y="122" text-anchor="middle" font-size="17" font-weight="700" fill="{title_col}">Frame</text>
+  <text x="236" y="148" text-anchor="middle" font-size="15" fill="{muted}">Linter</text>
+  <rect x="332" y="54" width="128" height="72" rx="8" fill="{box_b}" stroke="{stroke_b}" stroke-width="1.6"/>
+  <text x="396" y="86" text-anchor="middle" font-size="16" font-weight="700" fill="{title_col}">PDF / PNG</text>
+  <text x="396" y="110" text-anchor="middle" font-size="15" fill="{muted}">Proof</text>
+  <rect x="332" y="146" width="128" height="72" rx="8" fill="{box_b}" stroke="{stroke_b}" stroke-width="1.6"/>
+  <text x="396" y="178" text-anchor="middle" font-size="16" font-weight="700" fill="{title_col}">Sidecar</text>
+  <text x="396" y="202" text-anchor="middle" font-size="15" fill="{muted}">Meta JSON</text>
+  <line x1="140" y1="131" x2="168" y2="131" stroke="{stroke_a}" stroke-width="2.4" marker-end="url(#arrb_{'d' if dark else 'l'})"/>
+  <polyline points="300,131 316,131 316,90 328,90" fill="none" stroke="{stroke_b}" stroke-width="2.2" marker-end="url(#arr_{'d' if dark else 'l'})"/>
+  <polyline points="300,131 316,131 316,182 328,182" fill="none" stroke="{stroke_b}" stroke-width="2.2" marker-end="url(#arr_{'d' if dark else 'l'})"/>
+  <text x="240" y="248" text-anchor="middle" font-size="15" fill="{muted}">CoW Rollback (exit 3)</text>
 </svg>
 """
-    abuf = bytearray([255, 255, 255] * (960 * 540))
-    _draw_rect(abuf, 960, 540, 56, 176, 248, 364, (239, 246, 255))
-    _draw_rect(abuf, 960, 540, 312, 176, 560, 364, (239, 246, 255))
-    _draw_rect(abuf, 960, 540, 248, 266, 312, 274, (29, 78, 216))
-    _draw_rect(abuf, 960, 540, 624, 92, 896, 236, (241, 245, 249))
-    _draw_rect(abuf, 960, 540, 624, 304, 896, 448, (241, 245, 249))
-    arch_png = _encode_png(960, 540, abuf)
-    arch_meta = {
-        "schema_version": "1.0",
-        "producer": {
-            "tool": "sculta-2d",
-            "version": "0.1.0",
-            "source_sha256": hashlib.sha256(arch_svg.encode()).hexdigest(),
-        },
-        "artifact_path": "arch_pipeline.svg",
-        "format": "svg",
-        "units": "pt",
-        "bounds": {"width": 480.0, "height": 270.0, "intrinsic_px": [960, 540]},
-        "semantic_anchors": {
-            "typst_host": {"bbox": [28.0, 88.0, 124.0, 182.0], "center": [76.0, 135.0]},
-            "frame_linter": {"bbox": [156.0, 88.0, 280.0, 182.0], "center": [218.0, 135.0]},
-        },
-        "palette_tokens": {
-            "background": "#ffffff",
-            "primary_ink": "#0f172a",
-            "accent": "#1d4ed8",
-        },
-    }
 
-    # 3. metrics_bar (480x270 pt SVG, 960x540 PNG)
-    metrics_svg = """<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270" viewBox="0 0 480 270">
-  <rect width="480" height="270" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
-  <rect x="44" y="42" width="380" height="38" rx="4" fill="#1d4ed8"/>
-  <rect x="44" y="108" width="290" height="38" rx="4" fill="#0f766e"/>
-  <rect x="44" y="174" width="180" height="38" rx="4" fill="#475569"/>
+    def build_metrics_svg(dark: bool) -> str:
+        bg = "#1e293b" if dark else "#ffffff"
+        border = "#334155" if dark else "#cbd5e1"
+        title_col = "#f8fafc" if dark else "#0f172a"
+        muted = "#cbd5e1" if dark else "#475569"
+        track = "#0f172a" if dark else "#f1f5f9"
+        c1 = "#60a5fa" if dark else "#1d4ed8"
+        c2 = "#2dd4bf" if dark else "#0f766e"
+        c3 = "#94a3b8" if dark else "#475569"
+        return f"""<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270" viewBox="0 0 480 270" font-family="IBM Plex Sans, Helvetica, sans-serif">
+  <rect width="480" height="270" rx="8" fill="{bg}" stroke="{border}" stroke-width="1.5"/>
+  <text x="24" y="34" font-size="18" font-weight="700" fill="{title_col}">Oracle Pass Rate (Gate 1)</text>
+  <text x="24" y="76" font-size="16" font-weight="600" fill="{title_col}">Sculta-Doc</text>
+  <text x="456" y="76" text-anchor="end" font-size="16" font-weight="700" fill="{c1}">95.8%</text>
+  <rect x="24" y="84" width="432" height="24" rx="4" fill="{track}"/>
+  <rect x="24" y="84" width="414" height="24" rx="4" fill="{c1}"/>
+  <text x="24" y="140" font-size="16" font-weight="600" fill="{title_col}">Chrome PDF</text>
+  <text x="456" y="140" text-anchor="end" font-size="16" font-weight="700" fill="{c2}">62.5%</text>
+  <rect x="24" y="148" width="432" height="24" rx="4" fill="{track}"/>
+  <rect x="24" y="148" width="270" height="24" rx="4" fill="{c2}"/>
+  <text x="24" y="204" font-size="16" font-weight="600" fill="{title_col}">python-pptx</text>
+  <text x="456" y="204" text-anchor="end" font-size="16" font-weight="700" fill="{muted}">25.0%</text>
+  <rect x="24" y="212" width="432" height="24" rx="4" fill="{track}"/>
+  <rect x="24" y="212" width="108" height="24" rx="4" fill="{c3}"/>
 </svg>
 """
-    mbuf = bytearray([255, 255, 255] * (960 * 540))
-    _draw_rect(mbuf, 960, 540, 88, 84, 848, 160, (29, 78, 216))
-    _draw_rect(mbuf, 960, 540, 88, 216, 668, 292, (15, 118, 110))
-    _draw_rect(mbuf, 960, 540, 88, 348, 448, 424, (71, 85, 105))
-    metrics_png = _encode_png(960, 540, mbuf)
-    metrics_meta = {
-        "schema_version": "1.0",
-        "producer": {
-            "tool": "sculta-viz",
-            "version": "0.1.0",
-            "source_sha256": hashlib.sha256(metrics_svg.encode()).hexdigest(),
-        },
-        "artifact_path": "metrics_bar.svg",
-        "format": "svg",
-        "units": "pt",
-        "bounds": {"width": 480.0, "height": 270.0, "intrinsic_px": [960, 540]},
-        "semantic_anchors": {
-            "series_primary": {"bbox": [44.0, 42.0, 424.0, 80.0], "center": [234.0, 61.0]},
-        },
-        "palette_tokens": {
-            "background": "#ffffff",
-            "primary_ink": "#0f172a",
-            "accent": "#1d4ed8",
-        },
-    }
 
-    asset_map = {
-        "latency_chart": (latency_svg, latency_png, latency_meta),
-        "arch_pipeline": (arch_svg, arch_png, arch_meta),
-        "metrics_bar": (metrics_svg, metrics_png, metrics_meta),
-    }
+    def make_meta(name: str, svg_src: str, tool: str, anchors: dict, dark: bool) -> dict:
+        return {
+            "schema_version": "1.0",
+            "producer": {
+                "tool": tool,
+                "version": "0.1.0",
+                "source_sha256": hashlib.sha256(svg_src.encode()).hexdigest(),
+            },
+            "artifact_path": f"{name}.svg",
+            "format": "svg",
+            "units": "pt",
+            "bounds": {"width": 480.0, "height": 270.0, "intrinsic_px": [960, 540]},
+            "semantic_anchors": anchors,
+            "palette_tokens": (
+                {"background": "#1e293b", "primary_ink": "#f8fafc", "accent": "#60a5fa"}
+                if dark
+                else {"background": "#ffffff", "primary_ink": "#0f172a", "accent": "#1d4ed8"}
+            ),
+        }
 
-    for name, (svg_src, png_bytes, meta) in asset_map.items():
-        for target_dir in (ASSETS_DIR, SCULTA_ASSETS_DIR):
-            (target_dir / f"{name}.svg").write_text(svg_src, encoding="utf-8")
-            (target_dir / f"{name}.png").write_bytes(png_bytes)
-            (target_dir / f"{name}.svg.sculta-meta.json").write_text(
-                json.dumps(meta, indent=2) + "\n", encoding="utf-8"
-            )
+    fallback_buf = bytearray([255, 255, 255] * (960 * 540))
+    fallback_png = _encode_png(960, 540, fallback_buf)
+
+    specs = [
+        (
+            "latency_chart",
+            "sculta-viz",
+            {
+                "sculta_bar": {"bbox": [100.0, 206.0, 184.0, 214.0], "center": [142.0, 210.0]},
+                "chrome_bar": {"bbox": [332.0, 64.0, 416.0, 214.0], "center": [374.0, 139.0]},
+            },
+            build_latency_svg,
+        ),
+        (
+            "arch_pipeline",
+            "sculta-2d",
+            {
+                "typst_host": {"bbox": [22.0, 88.0, 124.0, 182.0], "center": [73.0, 135.0]},
+                "frame_linter": {"bbox": [156.0, 88.0, 280.0, 182.0], "center": [218.0, 135.0]},
+            },
+            build_arch_svg,
+        ),
+        (
+            "metrics_bar",
+            "sculta-viz",
+            {
+                "series_primary": {"bbox": [24.0, 80.0, 438.0, 106.0], "center": [231.0, 93.0]},
+            },
+            build_metrics_svg,
+        ),
+    ]
+
+    for base_name, tool, anchors, builder in specs:
+        for dark in (False, True):
+            name = f"{base_name}_dark" if dark else base_name
+            svg_src = builder(dark)
+            meta = make_meta(name, svg_src, tool, anchors, dark)
+            # Write SVG first into ASSETS_DIR so sculta-doc can rasterize it cleanly to 960x540 PNG.
+            primary_svg = ASSETS_DIR / f"{name}.svg"
+            primary_svg.write_text(svg_src, encoding="utf-8")
+            png_bytes = _render_svg_to_png(primary_svg, ASSETS_DIR / f"{name}.png", fallback_png)
+            for target_dir in (ASSETS_DIR, SCULTA_ASSETS_DIR):
+                (target_dir / f"{name}.svg").write_text(svg_src, encoding="utf-8")
+                (target_dir / f"{name}.png").write_bytes(png_bytes)
+                (target_dir / f"{name}.svg.sculta-meta.json").write_text(
+                    json.dumps(meta, indent=2) + "\n", encoding="utf-8"
+                )
 
 
 TASKS = [
@@ -940,9 +1024,11 @@ def _esc_typ_str(text: str) -> str:
     return text.replace("\\", "\\\\").replace('"', '\\"')
 
 
-def _render_slide_typ(slide: dict, is_first_after_doc: bool = False) -> str:
+def _render_slide_typ(slide: dict, theme: str = "slate-light", is_first_after_doc: bool = False) -> str:
     kind = slide["kind"]
     if kind == "section":
+        if is_first_after_doc:
+            return f'#cover-slide(kicker: "Overview", title: "{_esc_typ_str(slide["title"])}", subtitle: "{_esc_typ_str(slide["subtitle"])}")\n'
         return f'#section-page(title: "{_esc_typ_str(slide["title"])}", subtitle: "{_esc_typ_str(slide["subtitle"])}")\n'
     title = _esc_typ_str(slide["title"])
     kicker = slide.get("kicker")
@@ -991,11 +1077,12 @@ def _render_slide_typ(slide: dict, is_first_after_doc: bool = False) -> str:
 """
 
     if kind == "cols_figure":
+        asset = _asset_for_theme(slide["asset"], theme)
         return f"""#slide(title: "{title}"{kicker_arg})[
   #cols(gutter: 18pt, widths: (58fr, 42fr))[
-    #figure-ref("assets/{slide["asset"]}", caption: "{_esc_typ_str(slide["caption"])}")
+    #figure-ref("assets/{asset}", caption: "{_esc_typ_str(slide["caption"])}")
   ][
-    #card(title: "{_esc_typ_str(slide["card_title"])}")[{_esc_typ_markup(slide["card_body"])}]
+    #card(title: "{_esc_typ_str(slide["card_title"])}", accent: "accent")[{_esc_typ_markup(slide["card_body"])}]
   ]
 ]
 """
@@ -1061,7 +1148,10 @@ def build_typ(task: dict) -> str:
         setup_args += ', version: "1.0.0", status: "final", date: "2026-12-17"'
 
     if "slides" in task:
-        body = "\n".join(_render_slide_typ(s) for s in task["slides"])
+        body = "\n".join(
+            _render_slide_typ(s, theme=theme, is_first_after_doc=(idx == 0))
+            for idx, s in enumerate(task["slides"])
+        )
     elif "sections" in task:
         parts = []
         for idx, sec in enumerate(task["sections"]):
@@ -1080,7 +1170,7 @@ def build_typ(task: dict) -> str:
             else:
                 parts.append(
                     f'#cols(gutter: 14pt, widths: (42fr, 58fr))[#card(title: "{_esc_typ_str(cards[0][0])}")[{_esc_typ_markup(cards[0][1])}]]'
-                    f'[#figure-ref("assets/{sec["asset"]}", width: 250pt, caption: "{_esc_typ_str(sec["asset_caption"])}")]'
+                    f'[#figure-ref("assets/{_asset_for_theme(sec["asset"], theme)}", width: 100%, caption: "{_esc_typ_str(sec["asset_caption"])}")]'
                 )
             parts.append("#v(10pt)")
             hdrs = ", ".join(f'"{_esc_typ_str(h)}"' for h in sec["table_headers"])
@@ -1153,7 +1243,7 @@ def build_typ(task: dict) -> str:
     ]
   ][
     #stack(gap: 10pt)[
-      #figure-ref("assets/arch_pipeline.svg", width: 250pt, caption: "Architecture overview via #figure-ref")
+      #figure-ref("assets/arch_pipeline.svg", width: 100%, caption: "Architecture overview via #figure-ref")
       #callout(tone: "info")[Verify all outputs cleanly with `sculta-doc eval` before export.]
     ]
   ]
@@ -1290,8 +1380,9 @@ def build_html(task: dict) -> str:
   <div class="stack">{m_html}</div>
 </div>"""
             elif kind == "cols_figure":
+                asset_name = _asset_for_theme(s["asset"], task["theme"])
                 inner = f"""<div class="cols-58">
-  <div class="figure-box"><img src="../assets/{html.escape(s["asset"])}" alt="{html.escape(s["caption"])}"/><div class="caption">{html.escape(s["caption"])}</div></div>
+  <div class="figure-box"><img src="../assets/{html.escape(asset_name)}" alt="{html.escape(s["caption"])}"/><div class="caption">{html.escape(s["caption"])}</div></div>
   <div class="card"><h3>{html.escape(s["card_title"])}</h3><p>{html.escape(s["card_body"])}</p></div>
 </div>"""
             elif kind == "table":
@@ -1623,7 +1714,10 @@ def main(out_path: str) -> None:
                 left_w = usable_w * 0.56
                 right_x = 36.0 + left_w + 18.0
                 right_w = usable_w - left_w - 18.0
-                png_name = s["asset"].replace(".svg", ".png")
+                asset_name = s["asset"]
+                if TASK["theme"].endswith("-dark") and asset_name.endswith(".svg") and not asset_name.endswith("_dark.svg"):
+                    asset_name = asset_name[:-4] + "_dark.svg"
+                png_name = asset_name.replace(".svg", ".png")
                 img_h = min(avail_h - 40.0, left_w * 270.0 / 480.0)
                 img_w = img_h * 480.0 / 270.0
                 sl.shapes.add_picture(str(ASSETS_DIR / png_name), Pt(36), Pt(y0), width=Pt(img_w), height=Pt(img_h))
