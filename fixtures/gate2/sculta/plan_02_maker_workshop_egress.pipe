@@ -1,0 +1,22 @@
+pack("plan")
+units("m")
+theme("blueprint")
+
+cor = corridor("Egress Corridor", w=1.8, h=6.6, min_width=1.2)
+cnc = room("CNC Bay", w=4.6, h=3.6, min_area=14.0, target_area=16.5) | east_of(cor, flush=true) | align_top(cor) {
+    mill = fixture("CNC Mill", x=2.2, y=0.6, w=1.8, h=1.0)
+}
+elec = room("Electronics Bench", w=4.6, h=3.0, min_area=11.0, target_area=13.8) | south_of(cnc, flush=true) | align_left(cnc) {
+    bench = fixture("ESD Bench", x=2.2, y=1.5, w=1.8, h=0.8)
+}
+store = room("Tool Storage", w=3.2, h=3.6, min_area=9.0, target_area=11.5) | west_of(cor, flush=true) | align_top(cor)
+
+door(on=cor, side="north", at=0.4, width=1.00, swing="out", egress=true)
+door(on=cor, side="south", at=0.4, width=1.00, swing="out", egress=true)
+door(between=[cor, cnc], side="east", at=1.2, width=1.00, swing="in", egress=false)
+door(between=[cor, elec], side="east", at=1.0, width=0.95, swing="in", egress=false)
+door(between=[cor, store], side="west", at=1.2, width=0.95, swing="in", egress=false)
+window(on=cnc, side="north", at=1.4, width=1.8)
+window(on=elec, side="south", at=1.4, width=1.8)
+dim(cnc.north_wall, label="4.60 m", offset=-0.4)
+dim(store.north_wall, label="3.20 m", offset=-0.4)

@@ -1,0 +1,18 @@
+digraph transformer_block {
+  rankdir=LR;
+  bgcolor="#0f172a";
+  graph [fontname="IBM Plex Sans", fontsize=12, pad="0.35", nodesep="0.6", ranksep="0.8", labeljust="l", fontcolor="#f8fafc"];
+  node [shape=box, style="rounded,filled", fontname="IBM Plex Sans", fontsize=11, fillcolor="#1e293b", color="#64748b", fontcolor="#f8fafc", margin="0.22,0.12"];
+  edge [fontname="IBM Plex Sans", fontsize=10, color="#94a3b8", fontcolor="#f8fafc"];
+  embed [label="Token Embedding [B, T, d]"];
+  ln1 [label="LayerNorm 1 (RMSNorm)"];
+  attn [label="Multi-Head Attention"];
+  mlp [label="Feed-Forward MLP (4x)"];
+  ln2 [label="LayerNorm 2 (final)"];
+  logits [label="Output Logits [B, T, V]"];
+  embed -> ln1 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>tokens</TD></TR></TABLE>>];
+  ln1 -> attn [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>QKV</TD></TR></TABLE>>];
+  attn -> mlp [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>resid + attn</TD></TR></TABLE>>];
+  mlp -> ln2 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>resid + mlp</TD></TR></TABLE>>];
+  ln2 -> logits [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>LM head</TD></TR></TABLE>>];
+}

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1020" height="440" viewBox="0 0 1020 440">
+  <rect x="0" y="0" width="1020" height="440" fill="#ffffff"/>
+  <rect x="28" y="28" width="430" height="384" rx="12" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/>
+  <text x="48" y="58" font-family="IBM Plex Sans, sans-serif" font-size="14" font-weight="600" fill="#0f172a">Workspace Setup</text>
+  <rect x="56" y="78" width="374" height="52" rx="6" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="68" y="98" font-family="IBM Plex Sans, sans-serif" font-size="11" font-weight="600" fill="#0f172a">Workspace Name</text>
+  <text x="68" y="116" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#334155">acme-eng</text>
+  <rect x="56" y="150" width="374" height="52" rx="6" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="68" y="170" font-family="IBM Plex Sans, sans-serif" font-size="11" font-weight="600" fill="#0f172a">Work Email</text>
+  <text x="68" y="188" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#334155">alex@acme.io</text>
+  <rect x="56" y="234" width="180" height="50" rx="6" fill="#1d4ed8" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="146" y="263.5" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12.5" font-weight="600" fill="#ffffff">Create Workspace</text>
+  <rect x="256" y="234" width="174" height="50" rx="6" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="343" y="263.5" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12.5" font-weight="600" fill="#0f172a">Skip Setup</text>
+  <rect x="562" y="28" width="430" height="384" rx="12" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/>
+  <text x="582" y="58" font-family="IBM Plex Sans, sans-serif" font-size="14" font-weight="600" fill="#0f172a">Welcome Checklist</text>
+  <rect x="594" y="110" width="220" height="50" rx="6" fill="#1d4ed8" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="704" y="139.5" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12.5" font-weight="600" fill="#ffffff">Open Console</text>
+  <path d="M 458 220 L 562 220" fill="none" stroke="#334155" stroke-width="1.8"/>
+  <polygon points="562.00,220.00 554.00,224.20 554.00,215.80" fill="#334155"/>
+  <rect x="470.60" y="210.00" width="78.80" height="20.00" rx="4" fill="#ffffff" stroke="none"/>
+  <text x="510.00" y="223.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#0f172a">provision</text>
+</svg>

@@ -1,0 +1,687 @@
+{
+  "suite": "gate2_2d_25",
+  "version": "1.0.0",
+  "reference": "docs/04-benchmark-methodology.md#32-gate-2-suite--sculta-2d-vs-raw-llm-svg-mermaidd2--tikz-25-tasks",
+  "svg_oracle": "oracles/svg_oracle.py",
+  "dxf_oracle": "oracles/dxf_oracle.py",
+  "tasks": [
+    {
+      "id": "fig_01_memory_hierarchy",
+      "pack": "figure",
+      "category": "Technical & Scientific Figures",
+      "theme": "clean-light",
+      "prompt": "Create a clean light-theme computer architecture diagram of a memory hierarchy showing CPU Registers, L1 Cache, L2 Cache, Main DRAM, and NVMe SSD connected in a top-to-bottom latency/capacity flow with labeled bandwidth and latency links, grouped into On-Die SRAM and Off-Die Storage zones.",
+      "required_terms": [
+        "Registers",
+        "L1 Cache",
+        "DRAM",
+        "NVMe"
+      ],
+      "min_font_px": 9.0,
+      "oracle_opts": {},
+      "dxf_checks": null,
+      "assets": [],
+      "sculta_fixture": "fixtures/gate2/sculta/fig_01_memory_hierarchy.pipe",
+      "raw_svg_fixture": "fixtures/gate2/raw_svg/fig_01_memory_hierarchy.svg",
+      "d2_fixture": "fixtures/gate2/d2/fig_01_memory_hierarchy.d2",
+      "dot_fixture": "fixtures/gate2/dot/fig_01_memory_hierarchy.dot",
+      "ezdxf_fixture": null
+    },
+    {
+      "id": "fig_02_fsm_protocol",
+      "pack": "figure",
+      "category": "Technical & Scientific Figures",
+      "theme": "clean-light",
+      "prompt": "Create a clean light-theme finite-state machine diagram for a reliable transport handshake with states Closed, SynSent, Established, Closing, and TimeWait, connected by labeled transitions (SYN, SYN-ACK, FIN, Timeout) and a callout noting bounded exponential retry backoff.",
+      "required_terms": [
+        "Closed",
+        "SynSent",
+        "Established",
+        "TimeWait",
+        "backoff"
+      ],
+      "min_font_px": 9.0,
+      "oracle_opts": {},
+      "dxf_checks": null,
+      "assets": [],
+      "sculta_fixture": "fixtures/gate2/sculta/fig_02_fsm_protocol.pipe",
+      "raw_svg_fixture": "fixtures/gate2/raw_svg/fig_02_fsm_protocol.svg",
+      "d2_fixture": "fixtures/gate2/d2/fig_02_fsm_protocol.d2",
+      "dot_fixture": "fixtures/gate2/dot/fig_02_fsm_protocol.dot",
+      "ezdxf_fixture": null
+    },
+    {
+      "id": "fig_03_optical_ray_path",
+      "pack": "figure",
+      "category": "Technical & Scientific Figures",
+      "theme": "blueprint",
+      "prompt": "Create a blueprint-theme optical bench schematic tracing a collimated beam left-to-right from a Laser Source through a Beam Collimator, Focusing Lens, Dichroic Mirror, and CMOS Detector, grouped into Illumination and Detection stages with wavelength and beam annotations.",
+      "required_terms": [
+        "Laser",
+        "Collimator",
+        "Dichroic",
+        "CMOS"
+      ],
+      "min_font_px": 9.0,
+      "oracle_opts": {},
+      "dxf_checks": null,
+      "assets": [],
+      "sculta_fixture": "fixtures/gate2/sculta/fig_03_optical_ray_path.pipe",
+      "raw_svg_fixture": "fixtures/gate2/raw_svg/fig_03_optical_ray_path.svg",
+      "d2_fixture": "fixtures/gate2/d2/fig_03_optical_ray_path.d2",
+      "dot_fixture": "fixtures/gate2/dot/fig_03_optical_ray_path.dot",
+      "ezdxf_fixture": null
+    },
+    {
+      "id": "fig_04_neural_transformer_block",
+      "pack": "figure",
+      "category": "Technical & Scientific Figures",
+      "theme": "clean-dark",
+      "prompt": "Create a dark-theme neural network block diagram of a decoder Transformer layer showing Token Embedding, LayerNorm, Multi-Head Attention, Feed-Forward MLP, and Output Logits connected with labeled tensor-flow arrows.",
+      "required_terms": [
+        "Embedding",
+        "LayerNorm",
+        "Attention",
+        "Logits"
+      ],
+      "min_font_px": 9.0,
+      "oracle_opts": {},
+      "dxf_checks": null,
+      "assets": [],
+      "sculta_fixture": "fixtures/gate2/sculta/fig_04_neural_transformer_block.pipe",
+      "raw_svg_fixture": "fixtures/gate2/raw_svg/fig_04_neural_transformer_block.svg",
+      "d2_fixture": "fixtures/gate2/d2/fig_04_neural_transformer_block.d2",
+      "dot_fixture": "fixtures/gate2/dot/fig_04_neural_transformer_block.dot",
+      "ezdxf_fixture": null
+    },
+    {
+      "id": "fig_05_free_body_diagram",
+      "pack": "figure",
+      "category": "Technical & Scientific Figures",
+      "theme": "clean-light",
+      "prompt": "Create a clean light-theme mechanical free-body diagram of a cantilevered beam anchored to a fixed Cantilever Wall support at the left end, showing Applied Load (-450 N downward), Gravity Force, upward Support Reaction (+Ry), Reaction Moment (Mz), and horizontal Friction Force (-Fx) acting on the Beam Mass with labeled force vectors and a static Equilibrium note.",
+      "required_terms": [
+        "Applied Load",
+        "Gravity",
+        "Reaction",
+        "Equilibrium"
+      ],
+      "min_font_px": 9.0,
+      "oracle_opts": {},
+      "dxf_checks": null,
+      "assets": [],
+      "sculta_fixture": "fixtures/gate2/sculta/fig_05_free_body_diagram.pipe",
+      "raw_svg_fixture": "fixtures/gate2/raw_svg/fig_05_free_body_diagram.svg",
+      "d2_fixture": "fixtures/gate2/d2/fig_05_free_body_diagram.d2",
+      "dot_fixture": "fixtures/gate2/dot/fig_05_free_body_diagram.dot",
+      "ezdxf_fixture": null
+    },
+    {
+      "id": "fig_06_signal_dsp_chain",
+      "pack": "figure",
+      "category": "Technical & Scientific Figures",
+      "theme": "clean-dark",
+      "prompt": "Create a dark-theme digital signal processing pipeline diagram tracing an analog input through an Anti-Alias Filter, 16-bit ADC, FIR Decimator, FFT Analyzer, and Ring Buffer grouped into Analog Front-End and Digital Core stages with sample-rate labels.",
+      "required_terms": [
+        "ADC",
+        "Decimator",
+        "FFT",
+        "Buffer"
+      ],
+      "min_font_px": 9.0,
+      "oracle_opts": {},
+      "dxf_checks": null,
+      "assets": [],
+      "sculta_fixture": "fixtures/gate2/sculta/fig_06_signal_dsp_chain.pipe",
+      "raw_svg_fixture": "fixtures/gate2/raw_svg/fig_06_signal_dsp_chain.svg",
+      "d2_fixture": "fixtures/gate2/d2/fig_06_signal_dsp_chain.d2",
+      "dot_fixture": "fixtures/gate2/dot/fig_06_signal_dsp_chain.dot",
+      "ezdxf_fixture": null
+    },
+    {
+      "id": "arch_01_multiregion_vpc",
+      "pack": "arch",
+      "category": "System & Cloud Architecture",
+      "theme": "clean-light",
+      "prompt": "Create a clean light-theme cloud architecture diagram for multi-region active-passive VPC Failover with an External Client, Edge DNS zone, Primary Region VPC (API Gateway, Order Service, Primary Postgres), and Standby Region VPC (Standby API, Replica Postgres) using encrypted cross-zone flows and HA replicas.",
+      "required_terms": [
+        "Failover",
+        "Gateway",
+        "Postgres",
+        "Standby"
+      ],
+      "min_font_px": 9.0,
+      "oracle_opts": {
+        "max_crossings": 1
+      },
+      "dxf_checks": null,
+      "assets": [],
+      "sculta_fixture": "fixtures/gate2/sculta/arch_01_multiregion_vpc.pipe",
+      "raw_svg_fixture": "fixtures/gate2/raw_svg/arch_01_multiregion_vpc.svg",
+      "d2_fixture": "fixtures/gate2/d2/arch_01_multiregion_vpc.d2",
+      "dot_fixture": "fixtures/gate2/dot/arch_01_multiregion_vpc.dot",
+      "ezdxf_fixture": null
+    },
+    {
+      "id": "arch_02_event_ingestion_pipeline",
+      "pack": "arch",
+      "category": "System & Cloud Architecture",
+      "theme": "clean-light",
+      "prompt": "Create a clean light-theme event-driven telemetry ingestion architecture showing IoT Edge Devices feeding an Ingest Collector in a DMZ zone, routing over encrypted channels to a Kafka Broker queue, Stream Processor service, and Parquet Lake store inside a Private Analytics zone.",
+      "required_terms": [
+        "Collector",
+        "Kafka",
+        "Processor",
+        "Parquet"
+      ],
+      "min_font_px": 9.0,
+      "oracle_opts": {
+        "max_crossings": 1
+      },
+      "dxf_checks": null,
+      "assets": [],
+      "sculta_fixture": "fixtures/gate2/sculta/arch_02_event_ingestion_pipeline.pipe",
+      "raw_svg_fixture": "fixtures/gate2/raw_svg/arch_02_event_ingestion_pipeline.svg",
+      "d2_fixture": "fixtures/gate2/d2/arch_02_event_ingestion_pipeline.d2",
+      "dot_fixture": "fixtures/gate2/dot/arch_02_event_ingestion_pipeline.dot",
+      "ezdxf_fixture": null
+    },
+    {
+      "id": "arch_03_zero_trust_auth",
+      "pack": "arch",
+      "category": "System & Cloud Architecture",
+      "theme": "clean-light",
+      "prompt": "Create a clean light-theme zero-trust authentication architecture showing a Workforce Client authenticating through an Identity Proxy in an Edge zone, verified by an OIDC Provider and Policy Engine in an Identity Core zone before reaching a Vault Secrets store over encrypted mTLS channels.",
+      "required_terms": [
+        "Identity",
+        "OIDC",
+        "Policy",
+        "Vault"
+      ],
+      "min_font_px": 9.0,
+      "oracle_opts": {
+        "max_crossings": 1
+      },
+      "dxf_checks": null,
+      "assets": [],
+      "sculta_fixture": "fixtures/gate2/sculta/arch_03_zero_trust_auth.pipe",
+      "raw_svg_fixture": "fixtures/gate2/raw_svg/arch_03_zero_trust_auth.svg",
+      "d2_fixture": "fixtures/gate2/d2/arch_03_zero_trust_auth.d2",
+      "dot_fixture": "fixtures/gate2/dot/arch_03_zero_trust_auth.dot",
+      "ezdxf_fixture": null
+    },
+    {
+      "id": "arch_04_microservice_mesh",
+      "pack": "arch",
+      "category": "System & Cloud Architecture",
+      "theme": "clean-dark",
+      "prompt": "Create a dark-theme microservice mesh architecture showing a Mobile App entering an Ingress Envoy gateway in a Public zone, routing encrypted gRPC traffic to Catalog Service, Checkout Service, Payment Queue, and Ledger DB inside a Private Mesh zone with high-availability replicas.",
+      "required_terms": [
+        "Envoy",
+        "Catalog",
+        "Checkout",
+        "Ledger"
+      ],
+      "min_font_px": 9.0,
+      "oracle_opts": {
+        "max_crossings": 2
+      },
+      "dxf_checks": null,
+      "assets": [],
+      "sculta_fixture": "fixtures/gate2/sculta/arch_04_microservice_mesh.pipe",
+      "raw_svg_fixture": "fixtures/gate2/raw_svg/arch_04_microservice_mesh.svg",
+      "d2_fixture": "fixtures/gate2/d2/arch_04_microservice_mesh.d2",
+      "dot_fixture": "fixtures/gate2/dot/arch_04_microservice_mesh.dot",
+      "ezdxf_fixture": null
+    },
+    {
+      "id": "arch_05_cicd_supply_chain",
+      "pack": "arch",
+      "category": "System & Cloud Architecture",
+      "theme": "clean-light",
+      "prompt": "Create a clean light-theme secure CI/CD software supply-chain architecture with a Developer pushing to a Git Forge in a Dev zone, triggering a Build Runner and SBOM Signer in a Hardened Build zone, publishing signed artifacts to an OCI Registry and Deploy Controller in a Production zone.",
+      "required_terms": [
+        "Forge",
+        "Runner",
+        "SBOM",
+        "Registry"
+      ],
+      "min_font_px": 9.0,
+      "oracle_opts": {
+        "max_crossings": 1
+      },
+      "dxf_checks": null,
+      "assets": [],
+      "sculta_fixture": "fixtures/gate2/sculta/arch_05_cicd_supply_chain.pipe",
+      "raw_svg_fixture": "fixtures/gate2/raw_svg/arch_05_cicd_supply_chain.svg",
+      "d2_fixture": "fixtures/gate2/d2/arch_05_cicd_supply_chain.d2",
+      "dot_fixture": "fixtures/gate2/dot/arch_05_cicd_supply_chain.dot",
+      "ezdxf_fixture": null
+    },
+    {
+      "id": "arch_06_multi_tenant_saas",
+      "pack": "arch",
+      "category": "System & Cloud Architecture",
+      "theme": "clean-dark",
+      "prompt": "Create a dark-theme multi-tenant SaaS architecture showing a Tenant Admin connecting via an Edge Router to a Tenant API and Billing Worker in a Shared Control Plane, dispatching isolated encrypted queries to a Shard Router and Tenant Store in a Data Plane.",
+      "required_terms": [
+        "Tenant",
+        "Control Plane",
+        "Billing",
+        "Shard"
+      ],
+      "min_font_px": 9.0,
+      "oracle_opts": {
+        "max_crossings": 2
+      },
+      "dxf_checks": null,
+      "assets": [],
+      "sculta_fixture": "fixtures/gate2/sculta/arch_06_multi_tenant_saas.pipe",
+      "raw_svg_fixture": "fixtures/gate2/raw_svg/arch_06_multi_tenant_saas.svg",
+      "d2_fixture": "fixtures/gate2/d2/arch_06_multi_tenant_saas.d2",
+      "dot_fixture": "fixtures/gate2/dot/arch_06_multi_tenant_saas.dot",
+      "ezdxf_fixture": null
+    },
+    {
+      "id": "plan_01_two_bed_apartment",
+      "pack": "plan",
+      "category": "Architectural Floor Plans",
+      "theme": "blueprint",
+      "prompt": "Create a blueprint-theme architectural floor plan in meters for a compact two-bedroom apartment with an Entry Hallway (exterior egress door), Living Room, Primary Bedroom, Second Bedroom, and Bathroom, including furniture fixtures, interior doors with swing arcs, exterior windows, and wall dimensions.",
+      "required_terms": [
+        "Hallway",
+        "Living Room",
+        "Primary Bedroom",
+        "Bathroom"
+      ],
+      "min_font_px": 8.0,
+      "oracle_opts": {
+        "check_plan_egress": true,
+        "min_door_px": 56.0
+      },
+      "dxf_checks": null,
+      "assets": [],
+      "sculta_fixture": "fixtures/gate2/sculta/plan_01_two_bed_apartment.pipe",
+      "raw_svg_fixture": "fixtures/gate2/raw_svg/plan_01_two_bed_apartment.svg",
+      "d2_fixture": null,
+      "dot_fixture": null,
+      "ezdxf_fixture": null
+    },
+    {
+      "id": "plan_02_maker_workshop_egress",
+      "pack": "plan",
+      "category": "Architectural Floor Plans",
+      "theme": "blueprint",
+      "prompt": "Create a blueprint-theme architectural floor plan in meters for a maker workshop with an Egress Corridor (two exterior exit doors), CNC Bay, Electronics Bench room, and Tool Storage room, including workbenches, unobstructed egress paths, interior doors, windows, and exterior wall dimensions.",
+      "required_terms": [
+        "Egress Corridor",
+        "CNC Bay",
+        "Electronics",
+        "Storage"
+      ],
+      "min_font_px": 8.0,
+      "oracle_opts": {
+        "check_plan_egress": true,
+        "min_door_px": 56.0
+      },
+      "dxf_checks": null,
+      "assets": [],
+      "sculta_fixture": "fixtures/gate2/sculta/plan_02_maker_workshop_egress.pipe",
+      "raw_svg_fixture": "fixtures/gate2/raw_svg/plan_02_maker_workshop_egress.svg",
+      "d2_fixture": null,
+      "dot_fixture": null,
+      "ezdxf_fixture": null
+    },
+    {
+      "id": "plan_03_server_room_aisles",
+      "pack": "plan",
+      "category": "Architectural Floor Plans",
+      "theme": "blueprint",
+      "prompt": "Create a blueprint-theme architectural floor plan in meters for a small server suite with an Access Vestibule (exterior egress door), Cold Aisle server hall with dual rack banks, and UPS Power Room, showing unobstructed maintenance aisles, wide doors, and room dimensions.",
+      "required_terms": [
+        "Vestibule",
+        "Cold Aisle",
+        "Rack",
+        "UPS"
+      ],
+      "min_font_px": 8.0,
+      "oracle_opts": {
+        "check_plan_egress": true,
+        "min_door_px": 56.0
+      },
+      "dxf_checks": null,
+      "assets": [],
+      "sculta_fixture": "fixtures/gate2/sculta/plan_03_server_room_aisles.pipe",
+      "raw_svg_fixture": "fixtures/gate2/raw_svg/plan_03_server_room_aisles.svg",
+      "d2_fixture": null,
+      "dot_fixture": null,
+      "ezdxf_fixture": null
+    },
+    {
+      "id": "plan_04_conference_booth",
+      "pack": "plan",
+      "category": "Architectural Floor Plans",
+      "theme": "clean-light",
+      "prompt": "Create a clean light-theme architectural floor plan in meters for a trade-show conference booth with an Entry Promenade (wide exterior entrance), Demo Stage, Meeting Lounge, and AV Closet, including demo kiosks, clear circulation paths, doorways, and overall booth dimensions.",
+      "required_terms": [
+        "Promenade",
+        "Demo Stage",
+        "Lounge",
+        "Closet"
+      ],
+      "min_font_px": 8.0,
+      "oracle_opts": {
+        "check_plan_egress": true,
+        "min_door_px": 56.0
+      },
+      "dxf_checks": null,
+      "assets": [],
+      "sculta_fixture": "fixtures/gate2/sculta/plan_04_conference_booth.pipe",
+      "raw_svg_fixture": "fixtures/gate2/raw_svg/plan_04_conference_booth.svg",
+      "d2_fixture": null,
+      "dot_fixture": null,
+      "ezdxf_fixture": null
+    },
+    {
+      "id": "plan_05_wet_lab_suite",
+      "pack": "plan",
+      "category": "Architectural Floor Plans",
+      "theme": "clean-light",
+      "prompt": "Create a clean light-theme architectural floor plan in meters for a chemistry wet-lab suite featuring a Safety Corridor with exterior egress, Analysis Lab with fume bench, Prep Room, and Cold Storage, showing accessible doorways, bench clearances, windows, and overall dimensions.",
+      "required_terms": [
+        "Safety Corridor",
+        "Analysis Lab",
+        "Prep Room",
+        "Cold Storage"
+      ],
+      "min_font_px": 8.0,
+      "oracle_opts": {
+        "check_plan_egress": true,
+        "min_door_px": 56.0
+      },
+      "dxf_checks": null,
+      "assets": [],
+      "sculta_fixture": "fixtures/gate2/sculta/plan_05_wet_lab_suite.pipe",
+      "raw_svg_fixture": "fixtures/gate2/raw_svg/plan_05_wet_lab_suite.svg",
+      "d2_fixture": null,
+      "dot_fixture": null,
+      "ezdxf_fixture": null
+    },
+    {
+      "id": "cad_01_mounting_bracket",
+      "pack": "cad2d",
+      "category": "Mechanical 2D & Callouts",
+      "theme": "blueprint",
+      "prompt": "Create a blueprint-theme 1:1 millimeter mechanical engineering drawing on an A4 sheet of an L-profile aluminum mounting bracket with a 120.0 mm base, 4 mm corner fillets, two 12 mm mounting bores spaced 80.0 mm apart with centerlines, ANSI31 section hatching, linear and R6.0 radial dimensions, and a 6061-T6 material callout.",
+      "required_terms": [
+        "120.0",
+        "80.0",
+        "R6.0",
+        "6061-T6"
+      ],
+      "min_font_px": 8.0,
+      "oracle_opts": {},
+      "dxf_checks": {
+        "expected_insunits": 4,
+        "min_entities": 4,
+        "require_closed_contour": true,
+        "require_dimensions": true,
+        "expected_measurements": [
+          120.0,
+          80.0,
+          6.0
+        ],
+        "measurement_tol": 0.2,
+        "required_terms": [
+          "120.0",
+          "80.0",
+          "R6.0",
+          "6061-T6"
+        ]
+      },
+      "assets": [],
+      "sculta_fixture": "fixtures/gate2/sculta/cad_01_mounting_bracket.pipe",
+      "raw_svg_fixture": "fixtures/gate2/raw_svg/cad_01_mounting_bracket.svg",
+      "d2_fixture": null,
+      "dot_fixture": null,
+      "ezdxf_fixture": "fixtures/gate2/ezdxf/cad_01_mounting_bracket.py"
+    },
+    {
+      "id": "cad_02_enclosure_panel_cutouts",
+      "pack": "cad2d",
+      "category": "Mechanical 2D & Callouts",
+      "theme": "clean-light",
+      "prompt": "Create a clean light-theme 1:1 millimeter mechanical engineering drawing on an A4 sheet of a laser-cut 160.0 mm anodized enclosure front panel with four corner fastener holes on a 130.0 mm horizontal span, two 16.0 mm circular connector ports with centerlines, linear and diameter dimensions, and a 5052-H32 callout.",
+      "required_terms": [
+        "160.0",
+        "130.0",
+        "16.0",
+        "5052-H32"
+      ],
+      "min_font_px": 8.0,
+      "oracle_opts": {},
+      "dxf_checks": {
+        "expected_insunits": 4,
+        "min_entities": 4,
+        "require_closed_contour": true,
+        "require_dimensions": true,
+        "expected_measurements": [
+          160.0,
+          130.0,
+          16.0
+        ],
+        "measurement_tol": 0.2,
+        "required_terms": [
+          "160.0",
+          "130.0",
+          "16.0",
+          "5052-H32"
+        ]
+      },
+      "assets": [],
+      "sculta_fixture": "fixtures/gate2/sculta/cad_02_enclosure_panel_cutouts.pipe",
+      "raw_svg_fixture": "fixtures/gate2/raw_svg/cad_02_enclosure_panel_cutouts.svg",
+      "d2_fixture": null,
+      "dot_fixture": null,
+      "ezdxf_fixture": "fixtures/gate2/ezdxf/cad_02_enclosure_panel_cutouts.py"
+    },
+    {
+      "id": "cad_03_exploded_3d_proj",
+      "pack": "cad2d",
+      "category": "Mechanical 2D & Callouts",
+      "theme": "blueprint",
+      "prompt": "Create a blueprint-theme 1:1 millimeter exploded assembly callout sheet on an A4 sheet combining the provided orthographic bracket elevation SVG (dimensioning its 50.0 mm bore pitch from the reference anchors) above a 100.0 mm mating gasket plate with aligned 10 mm bores, centerlines, R5.0 radial dimension, and an Assembly callout.",
+      "required_terms": [
+        "50.0",
+        "100.0",
+        "R5.0",
+        "Assembly"
+      ],
+      "min_font_px": 8.0,
+      "oracle_opts": {},
+      "dxf_checks": {
+        "expected_insunits": 4,
+        "min_entities": 4,
+        "require_closed_contour": true,
+        "require_dimensions": true,
+        "expected_measurements": [
+          50.0,
+          100.0,
+          5.0
+        ],
+        "measurement_tol": 0.2,
+        "required_terms": [
+          "50.0",
+          "100.0",
+          "R5.0",
+          "Assembly"
+        ]
+      },
+      "assets": [
+        "assets/part_bracket_3d.sculta",
+        "assets/part_bracket_ortho.svg",
+        "assets/part_bracket_ortho.svg.sculta-meta.json"
+      ],
+      "sculta_fixture": "fixtures/gate2/sculta/cad_03_exploded_3d_proj.pipe",
+      "raw_svg_fixture": "fixtures/gate2/raw_svg/cad_03_exploded_3d_proj.svg",
+      "d2_fixture": null,
+      "dot_fixture": null,
+      "ezdxf_fixture": "fixtures/gate2/ezdxf/cad_03_exploded_3d_proj.py"
+    },
+    {
+      "id": "cad_04_flange_bolt_circle",
+      "pack": "cad2d",
+      "category": "Mechanical 2D & Callouts",
+      "theme": "clean-light",
+      "prompt": "Create a clean light-theme 1:1 millimeter mechanical drawing on an A4 sheet of an octagonal 110.0 mm pipe flange plate featuring a 40 mm central bore (R20.0) and four symmetric 10 mm perimeter bolt holes on a 76.0 mm horizontal bolt pitch with centerlines, cross-hatching, linear and radial dimensions, and a 316L callout.",
+      "required_terms": [
+        "110.0",
+        "76.0",
+        "R20.0",
+        "316L"
+      ],
+      "min_font_px": 8.0,
+      "oracle_opts": {},
+      "dxf_checks": {
+        "expected_insunits": 4,
+        "min_entities": 4,
+        "require_closed_contour": true,
+        "require_dimensions": true,
+        "expected_measurements": [
+          110.0,
+          76.0,
+          20.0
+        ],
+        "measurement_tol": 0.2,
+        "required_terms": [
+          "110.0",
+          "76.0",
+          "R20.0",
+          "316L"
+        ]
+      },
+      "assets": [],
+      "sculta_fixture": "fixtures/gate2/sculta/cad_04_flange_bolt_circle.pipe",
+      "raw_svg_fixture": "fixtures/gate2/raw_svg/cad_04_flange_bolt_circle.svg",
+      "d2_fixture": null,
+      "dot_fixture": null,
+      "ezdxf_fixture": "fixtures/gate2/ezdxf/cad_04_flange_bolt_circle.py"
+    },
+    {
+      "id": "wire_01_saas_onboarding_modal",
+      "pack": "wire",
+      "category": "UI Wireframes",
+      "theme": "clean-light",
+      "prompt": "Create a clean light-theme SaaS onboarding wireframe showing a Workspace Setup modal (Workspace Name input, Work Email input, primary Create Workspace button, and secondary Skip Setup button) linked to a Welcome Checklist desktop screen with accessible 48px-tall controls.",
+      "required_terms": [
+        "Workspace",
+        "Email",
+        "Create Workspace",
+        "Skip Setup"
+      ],
+      "min_font_px": 9.0,
+      "oracle_opts": {
+        "min_target_px": 48.0,
+        "target_labels": [
+          "Workspace Name",
+          "Work Email",
+          "Create Workspace",
+          "Skip Setup"
+        ]
+      },
+      "dxf_checks": null,
+      "assets": [],
+      "sculta_fixture": "fixtures/gate2/sculta/wire_01_saas_onboarding_modal.pipe",
+      "raw_svg_fixture": "fixtures/gate2/raw_svg/wire_01_saas_onboarding_modal.svg",
+      "d2_fixture": "fixtures/gate2/d2/wire_01_saas_onboarding_modal.d2",
+      "dot_fixture": null,
+      "ezdxf_fixture": null
+    },
+    {
+      "id": "wire_02_settings_split_pane",
+      "pack": "wire",
+      "category": "UI Wireframes",
+      "theme": "clean-light",
+      "prompt": "Create a clean light-theme desktop settings wireframe featuring a Settings screen with vertical sidebar navigation (Profile, Security, Billing), API Key input, Webhook URL input, Save Changes button, and Rotate Key button flowing to a Confirmation modal.",
+      "required_terms": [
+        "Security",
+        "Webhook",
+        "Save Changes",
+        "Rotate Key"
+      ],
+      "min_font_px": 9.0,
+      "oracle_opts": {
+        "min_target_px": 40.0,
+        "target_labels": [
+          "Save Changes",
+          "Rotate Key"
+        ]
+      },
+      "dxf_checks": null,
+      "assets": [],
+      "sculta_fixture": "fixtures/gate2/sculta/wire_02_settings_split_pane.pipe",
+      "raw_svg_fixture": "fixtures/gate2/raw_svg/wire_02_settings_split_pane.svg",
+      "d2_fixture": "fixtures/gate2/d2/wire_02_settings_split_pane.d2",
+      "dot_fixture": null,
+      "ezdxf_fixture": null
+    },
+    {
+      "id": "wire_03_mobile_checkout",
+      "pack": "wire",
+      "category": "UI Wireframes",
+      "theme": "clean-light",
+      "prompt": "Create a clean light-theme two-screen mobile checkout wireframe showing a Payment screen (Cardholder Name input, Promo Code input, and Pay Now button) transitioning via a labeled flow link to an Order Receipt screen with a Track Order button, all using accessible 48px-tall controls.",
+      "required_terms": [
+        "Payment",
+        "Promo",
+        "Pay Now",
+        "Track Order"
+      ],
+      "min_font_px": 9.0,
+      "oracle_opts": {
+        "min_target_px": 48.0,
+        "target_labels": [
+          "Cardholder Name",
+          "Promo Code",
+          "Pay Now",
+          "Track Order"
+        ]
+      },
+      "dxf_checks": null,
+      "assets": [],
+      "sculta_fixture": "fixtures/gate2/sculta/wire_03_mobile_checkout.pipe",
+      "raw_svg_fixture": "fixtures/gate2/raw_svg/wire_03_mobile_checkout.svg",
+      "d2_fixture": "fixtures/gate2/d2/wire_03_mobile_checkout.d2",
+      "dot_fixture": null,
+      "ezdxf_fixture": null
+    },
+    {
+      "id": "wire_04_observability_dashboard",
+      "pack": "wire",
+      "category": "UI Wireframes",
+      "theme": "clean-dark",
+      "prompt": "Create a dark-theme observability dashboard wireframe showing an Incident Console desktop screen with top navigation (Metrics, Logs, Traces), a PromQL Query field, Run Query button, and Acknowledge button transitioning to an Alert Detail screen with high-contrast accessible controls.",
+      "required_terms": [
+        "Incident",
+        "PromQL",
+        "Run Query",
+        "Acknowledge"
+      ],
+      "min_font_px": 9.0,
+      "oracle_opts": {
+        "min_target_px": 40.0,
+        "target_labels": [
+          "Acknowledge",
+          "Run Query"
+        ]
+      },
+      "dxf_checks": null,
+      "assets": [],
+      "sculta_fixture": "fixtures/gate2/sculta/wire_04_observability_dashboard.pipe",
+      "raw_svg_fixture": "fixtures/gate2/raw_svg/wire_04_observability_dashboard.svg",
+      "d2_fixture": "fixtures/gate2/d2/wire_04_observability_dashboard.d2",
+      "dot_fixture": null,
+      "ezdxf_fixture": null
+    }
+  ]
+}

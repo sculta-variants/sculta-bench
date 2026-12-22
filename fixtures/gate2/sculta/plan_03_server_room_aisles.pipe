@@ -1,0 +1,18 @@
+pack("plan")
+units("m")
+theme("blueprint")
+
+vest = corridor("Access Vestibule", w=1.8, h=6.0, min_width=1.2)
+aisle = room("Cold Aisle", w=5.6, h=6.0, min_area=28.0, target_area=33.6) | east_of(vest, flush=true) | align_top(vest) {
+    rack_n = fixture("Rack Bank A", x=1.6, y=0.5, w=3.2, h=0.9)
+    rack_s = fixture("Rack Bank B", x=1.6, y=4.6, w=3.2, h=0.9)
+}
+ups = room("UPS Power Room", w=3.6, h=4.0, min_area=11.0, target_area=14.4) | west_of(vest, flush=true) | align_top(vest) {
+    batt = fixture("UPS Battery", x=0.4, y=0.5, w=1.8, h=1.2)
+}
+
+door(on=vest, side="south", at=0.4, width=1.05, swing="out", egress=true)
+door(between=[vest, aisle], side="east", at=2.4, width=1.05, swing="in", egress=false)
+door(between=[vest, ups], side="west", at=1.4, width=0.95, swing="in", egress=false)
+dim(aisle.north_wall, label="5.60 m", offset=-0.4)
+dim(ups.north_wall, label="3.60 m", offset=-0.4)

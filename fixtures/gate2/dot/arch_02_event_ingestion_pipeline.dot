@@ -1,0 +1,32 @@
+digraph event_ingestion {
+  rankdir=LR;
+  bgcolor="#ffffff";
+  graph [fontname="IBM Plex Sans", fontsize=12, pad="0.35", nodesep="0.6", ranksep="0.8", labeljust="l", fontcolor="#0f172a"];
+  node [shape=box, style="rounded,filled", fontname="IBM Plex Sans", fontsize=11, fillcolor="#f8fafc", color="#64748b", fontcolor="#0f172a", margin="0.22,0.12"];
+  edge [fontname="IBM Plex Sans", fontsize=10, color="#334155", fontcolor="#0f172a"];
+  iot [label="IoT Edge Devices"];
+  subgraph cluster_dmz {
+    label="DMZ Ingest";
+    labelloc="t";
+    style="rounded,filled";
+    fillcolor="#f1f5f9";
+    color="#64748b";
+    fontcolor="#0f172a";
+    collector [label="Ingest Collector (HA x3)"];
+  }
+  subgraph cluster_analytics {
+    label="Private Analytics";
+    labelloc="t";
+    style="rounded,filled";
+    fillcolor="#f1f5f9";
+    color="#64748b";
+    fontcolor="#0f172a";
+    kafka [label="Kafka Broker (queue x3)"];
+    proc [label="Stream Processor (HA x4)"];
+    lake [label="Parquet Lake (Iceberg)"];
+  }
+  iot -> collector [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>MQTTS</TD></TR></TABLE>>];
+  collector -> kafka [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>publish</TD></TR></TABLE>>];
+  kafka -> proc [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>consume</TD></TR></TABLE>>];
+  proc -> lake [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>flush</TD></TR></TABLE>>];
+}

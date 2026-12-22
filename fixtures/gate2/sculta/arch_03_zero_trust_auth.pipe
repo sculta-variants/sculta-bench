@@ -1,0 +1,20 @@
+pack("arch")
+units("px")
+theme("clean-light")
+
+user = actor("Workforce Client", external=true)
+
+edge = zone("Edge Perimeter", trust="dmz") | east_of(user, gap=72) | align_y(user) {
+    proxy = service("Identity Proxy", replicas=2, ha=true, spof=false)
+}
+
+id_core = zone("Identity Core", trust="private") | east_of(edge, gap=84) | align_y(edge) {
+    oidc = service("OIDC Provider", replicas=2, ha=true, spof=false)
+    policy = service("Policy Engine", replicas=2, ha=true, spof=false) | south_of(oidc, gap=64) | align_x(oidc)
+    vault = store("Vault Secrets", engine="vault", encrypted=true, replicas=3, ha=true) | east_of(policy, gap=84) | align_y(policy)
+}
+
+flow(user.east -> proxy.west, protocol="https", encrypted=true, label="TLS 1.3")
+flow(proxy.east -> oidc.west, protocol="oidc", encrypted=true, label="JWT check")
+flow(oidc.south -> policy.north, protocol="grpc", encrypted=true, label="claims")
+flow(policy.east -> vault.west, protocol="mtls", encrypted=true, label="lease")

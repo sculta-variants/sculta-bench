@@ -1,0 +1,18 @@
+pack("plan")
+units("m")
+theme("clean-light")
+
+cor = corridor("Safety Corridor", w=1.8, h=6.4, min_width=1.2)
+lab = room("Analysis Lab", w=5.0, h=3.6, min_area=15.0, target_area=18.0) | east_of(cor, flush=true) | align_top(cor) {
+    fume = fixture("Fume Bench", x=2.4, y=0.6, w=2.0, h=0.9)
+}
+prep = room("Prep Room", w=5.0, h=2.8, min_area=11.0, target_area=14.0) | south_of(lab, flush=true) | align_left(lab)
+cold = room("Cold Storage", w=3.2, h=3.4, min_area=8.0, target_area=10.8) | west_of(cor, flush=true) | align_top(cor)
+
+door(on=cor, side="south", at=0.4, width=1.00, swing="out", egress=true)
+door(between=[cor, lab], side="east", at=1.2, width=0.95, swing="in", egress=false)
+door(between=[cor, prep], side="east", at=0.9, width=0.95, swing="in", egress=false)
+door(between=[cor, cold], side="west", at=1.1, width=0.95, swing="in", egress=false)
+window(on=lab, side="north", at=1.4, width=2.0)
+dim(lab.north_wall, label="5.00 m", offset=-0.4)
+dim(cold.north_wall, label="3.20 m", offset=-0.4)

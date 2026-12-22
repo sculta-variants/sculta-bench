@@ -1,0 +1,16 @@
+pack("figure")
+units("px")
+theme("clean-light")
+
+closed = node("Closed", sublabel="idle")
+syn_sent = box("SynSent", sublabel="await ACK") | east_of(closed, gap=88) | align_y(closed)
+established = box("Established", sublabel="data stream") | east_of(syn_sent, gap=92) | align_y(syn_sent)
+closing = box("Closing", sublabel="drain TX") | south_of(established, gap=76) | align_x(established)
+time_wait = box("TimeWait", sublabel="2x MSL") | west_of(closing, gap=92) | align_y(closing)
+callout("Retry Policy: max 5, exp backoff") | south_of(closed, gap=76) | align_x(closed)
+
+arrow(closed.east -> syn_sent.west, role="flow", label="SYN")
+arrow(syn_sent.east -> established.west, role="flow", label="SYN-ACK")
+arrow(established.south -> closing.north, role="flow", label="FIN")
+arrow(closing.west -> time_wait.east, role="flow", label="FIN-ACK")
+route(time_wait.north -> closed.south, role="causal", label="Timeout")

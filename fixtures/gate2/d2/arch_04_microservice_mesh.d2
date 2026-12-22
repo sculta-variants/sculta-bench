@@ -1,0 +1,26 @@
+vars: {
+  d2-config: {
+    theme-id: 201
+  }
+}
+direction: right
+
+mobile: Mobile App
+
+pub: Public Edge {
+  envoy: Ingress Envoy (HA x3)
+}
+
+mesh: Private Mesh {
+  catalog: Catalog Service (HA x3)
+  checkout: Checkout Service (HA x3)
+  pay_q: Payment Queue (HA x3)
+  ledger: Ledger DB (pg17)
+  catalog -> ledger: stock
+  checkout -> pay_q: charge
+  pay_q -> ledger: settle
+}
+
+mobile -> pub.envoy: HTTPS
+pub.envoy -> mesh.catalog: browse
+pub.envoy -> mesh.checkout: order

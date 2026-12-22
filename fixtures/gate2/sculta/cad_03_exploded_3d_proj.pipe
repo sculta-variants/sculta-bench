@@ -1,0 +1,17 @@
+pack("cad2d")
+units("mm")
+theme("blueprint")
+canvas(sheet="A4", scale="1:1")
+
+proj = import_proj("assets/part_bracket_ortho.svg", role="elevation", x=10, y=75)
+dim_linear(from=proj.bore_a, to=proj.bore_b, offset=-34, label="50.0")
+
+gasket = poly(points=[[10, 0], [110, 0], [110, 38], [10, 38]], closed=true, fillet=3, layer="OUTLINE")
+g_a = hole(cx=35, cy=19, d=10, min_wall=4.0)
+g_b = hole(cx=85, cy=19, d=10, min_wall=4.0)
+centerline(g_a)
+centerline(g_b)
+hatch(target=gasket, pattern="ansi31", spacing=6)
+dim_linear(from=[10, 0], to=[110, 0], offset=-14, label="100.0")
+dim_rad(g_b, offset=30, label="R5.0")
+callout("Exploded Bracket Assembly 6061-T6")

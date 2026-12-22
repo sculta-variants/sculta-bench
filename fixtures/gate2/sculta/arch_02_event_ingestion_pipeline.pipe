@@ -1,0 +1,20 @@
+pack("arch")
+units("px")
+theme("clean-light")
+
+iot = actor("IoT Edge Devices", external=true)
+
+dmz = zone("DMZ Ingest", trust="dmz") | east_of(iot, gap=72) | align_y(iot) {
+    collector = service("Ingest Collector", replicas=3, ha=true, spof=false)
+}
+
+analytics = zone("Private Analytics", trust="private") | east_of(dmz, gap=84) | align_y(dmz) {
+    kafka = queue("Kafka Broker", replicas=3, ha=true)
+    proc = service("Stream Processor", replicas=4, ha=true, spof=false) | east_of(kafka, gap=76) | align_y(kafka)
+    lake = store("Parquet Lake", engine="iceberg", encrypted=true, replicas=3, ha=true) | east_of(proc, gap=76) | align_y(proc)
+}
+
+flow(iot.east -> collector.west, protocol="mqtts", encrypted=true, label="MQTTS")
+flow(collector.east -> kafka.west, protocol="kafka", encrypted=true, label="publish")
+flow(kafka.east -> proc.west, protocol="kafka", encrypted=true, label="consume")
+flow(proc.east -> lake.west, protocol="s3", encrypted=true, label="flush")

@@ -1,0 +1,19 @@
+pack("wire")
+units("px")
+theme("clean-light")
+
+settings = screen("Workspace Settings", device="desktop", w=640, h=440) {
+    side_nav = nav("Settings Nav", items=["Profile", "Security", "Billing"], orientation="vertical", focus_order=1)
+    s_hdr = header("Security & Keys", level=1) | east_of(side_nav, gap=32) | align_top(side_nav)
+    api_key = form_field("API Key", placeholder="sk_live_••••", required=true, w=360, h=48, focus_order=2) | south_of(s_hdr, gap=20) | align_left(s_hdr)
+    webhook = form_field("Webhook URL", placeholder="https://hooks.acme.io", required=true, w=360, h=48, focus_order=3) | south_of(api_key, gap=16) | align_left(api_key)
+    save_btn = btn("Save Changes", variant="primary", w=168, h=48, focus_order=4) | south_of(webhook, gap=24) | align_left(webhook)
+    rotate_btn = btn("Rotate Key", variant="secondary", w=168, h=48, focus_order=5) | east_of(save_btn, gap=24) | align_y(save_btn)
+}
+
+confirm = modal("Confirm Rotation", dismissible=true, w=360, h=280) | east_of(settings, gap=96) | align_top(settings) {
+    c_hdr = header("Revoke Old Key", level=2)
+    confirm_btn = btn("Confirm Rotate", variant="primary", w=220, h=48, focus_order=6) | south_of(c_hdr, gap=28) | align_left(c_hdr)
+}
+
+flow_link(rotate_btn.east -> confirm.west, label="rotate")

@@ -1,0 +1,22 @@
+pack("arch")
+units("px")
+theme("clean-dark")
+
+admin = actor("Tenant Admin", external=true)
+
+cp = zone("Control Plane", trust="control") | east_of(admin, gap=72) | align_y(admin) {
+    router = service("Edge Router", replicas=3, ha=true, spof=false)
+    t_api = service("Tenant API", replicas=3, ha=true, spof=false) | east_of(router, gap=76) | align_y(router)
+    billing = service("Billing Worker", replicas=2, ha=true, spof=false) | south_of(t_api, gap=64) | align_x(t_api)
+}
+
+dp = zone("Data Plane", trust="data") | east_of(cp, gap=84) | align_y(cp) {
+    shard = service("Shard Router", replicas=3, ha=true, spof=false)
+    t_store = store("Tenant Store", engine="pg17", encrypted=true, replicas=3, ha=true) | south_of(shard, gap=64) | align_x(shard)
+}
+
+flow(admin.east -> router.west, protocol="https", encrypted=true, label="HTTPS")
+flow(router.east -> t_api.west, protocol="grpc", encrypted=true, label="authz")
+flow(t_api.south -> billing.north, protocol="grpc", encrypted=true, label="meter")
+flow(t_api.east -> shard.west, protocol="mtls", encrypted=true, label="dispatch")
+flow(shard.south -> t_store.north, protocol="sql", encrypted=true, label="tenant sql")

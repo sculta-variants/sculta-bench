@@ -1,0 +1,50 @@
+vars: {
+  d2-config: {
+    theme-id: 0
+  }
+}
+direction: right
+
+pay: Payment (Mobile Portrait) {
+  grid-columns: 1
+  grid-gap: 24
+  status: "9:41  |  Checkout" {
+    width: 296
+    height: 48
+  }
+  card_name: Cardholder Name {
+    width: 296
+    height: 48
+  }
+  promo: Promo Code {
+    width: 296
+    height: 48
+  }
+  summary: "Order Total: USD 49.00" {
+    width: 296
+    height: 140
+  }
+  pay_btn: Pay Now {
+    width: 296
+    height: 48
+  }
+}
+
+receipt: Order Receipt (Mobile Portrait) {
+  grid-columns: 1
+  grid-gap: 24
+  status: "9:42  |  Confirmed" {
+    width: 296
+    height: 48
+  }
+  details: "Order #4821 Confirmed" {
+    width: 296
+    height: 284
+  }
+  track_btn: Track Order {
+    width: 296
+    height: 48
+  }
+}
+
+pay.pay_btn -> receipt: authorize

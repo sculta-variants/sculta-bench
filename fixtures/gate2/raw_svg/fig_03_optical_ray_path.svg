@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1298" height="254" viewBox="0 0 1298 254">
+  <rect x="0" y="0" width="1298" height="254" fill="#0d2d53"/>
+  <rect x="26" y="30" width="704" height="126" rx="10" fill="#0f325b" stroke="#93c5fd" stroke-width="1.5" stroke-dasharray="6,4"/>
+  <text x="40" y="52" font-family="IBM Plex Sans, sans-serif" font-size="12" font-weight="600" fill="#f1f5f9">Illumination Stage (532 nm CW)</text>
+  <rect x="814" y="30" width="458" height="126" rx="10" fill="#0f325b" stroke="#93c5fd" stroke-width="1.5" stroke-dasharray="6,4"/>
+  <text x="828" y="52" font-family="IBM Plex Sans, sans-serif" font-size="12" font-weight="600" fill="#f1f5f9">Detection Stage (confocal)</text>
+  <rect x="48" y="78" width="152" height="56" rx="6" fill="#133a68" stroke="#93c5fd" stroke-width="1.5"/>
+  <text x="124" y="102.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#f1f5f9">Laser Source</text>
+  <text x="124" y="119.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#cbd5e1">532 nm / 50 mW</text>
+  <rect x="292" y="78" width="162" height="56" rx="6" fill="#133a68" stroke="#93c5fd" stroke-width="1.5"/>
+  <text x="373" y="102.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#f1f5f9">Beam Collimator</text>
+  <text x="373" y="119.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#cbd5e1">f = 50 mm</text>
+  <rect x="556" y="78" width="152" height="56" rx="6" fill="#133a68" stroke="#93c5fd" stroke-width="1.5"/>
+  <text x="632" y="102.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#f1f5f9">Focusing Lens</text>
+  <text x="632" y="119.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#cbd5e1">NA 0.45</text>
+  <rect x="836" y="78" width="162" height="56" rx="6" fill="#133a68" stroke="#93c5fd" stroke-width="1.5"/>
+  <text x="917" y="102.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#f1f5f9">Dichroic Mirror</text>
+  <text x="917" y="119.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#cbd5e1">550 nm LP</text>
+  <rect x="1094" y="78" width="156" height="56" rx="6" fill="#133a68" stroke="#93c5fd" stroke-width="1.5"/>
+  <text x="1172" y="102.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#f1f5f9">CMOS Detector</text>
+  <text x="1172" y="119.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#cbd5e1">16-bit 4K</text>
+  <rect x="814" y="184" width="260" height="42" rx="6" fill="#0b2444" stroke="#7dd3fc" stroke-width="1.5"/>
+  <text x="944" y="207.94" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12.5" font-weight="600" fill="#f1f5f9">Beam waist: 1.2 um at sample</text>
+  <path d="M 200 106 L 292 106" fill="none" stroke="#bae6fd" stroke-width="1.8"/>
+  <polygon points="292.00,106.00 284.00,110.20 284.00,101.80" fill="#bae6fd"/>
+  <rect x="217.40" y="96.00" width="57.20" height="20.00" rx="4" fill="#0d2d53" stroke="none"/>
+  <text x="246.00" y="109.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#f1f5f9">532 nm</text>
+  <path d="M 454 106 L 556 106" fill="none" stroke="#bae6fd" stroke-width="1.8"/>
+  <polygon points="556.00,106.00 548.00,110.20 548.00,101.80" fill="#bae6fd"/>
+  <rect x="462.00" y="96.00" width="86.00" height="20.00" rx="4" fill="#0d2d53" stroke="none"/>
+  <text x="505.00" y="109.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#f1f5f9">collimated</text>
+  <path d="M 708 106 L 836 106" fill="none" stroke="#bae6fd" stroke-width="1.8"/>
+  <polygon points="836.00,106.00 828.00,110.20 828.00,101.80" fill="#bae6fd"/>
+  <rect x="739.80" y="96.00" width="64.40" height="20.00" rx="4" fill="#0d2d53" stroke="none"/>
+  <text x="772.00" y="109.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#f1f5f9">focused</text>
+  <path d="M 998 106 L 1094 106" fill="none" stroke="#bae6fd" stroke-width="1.8"/>
+  <polygon points="1094.00,106.00 1086.00,110.20 1086.00,101.80" fill="#bae6fd"/>
+  <rect x="1010.20" y="96.00" width="71.60" height="20.00" rx="4" fill="#0d2d53" stroke="none"/>
+  <text x="1046.00" y="109.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#f1f5f9">emission</text>
+</svg>

@@ -1,0 +1,23 @@
+pack("arch")
+units("px")
+theme("clean-dark")
+
+mobile = actor("Mobile App", external=true)
+
+pub = zone("Public Edge", trust="dmz") | east_of(mobile, gap=80) | align_y(mobile) {
+    envoy = service("Ingress Envoy", replicas=3, ha=true, spof=false)
+}
+
+mesh = zone("Private Mesh", trust="private") | east_of(pub, gap=112) | align_y(pub) {
+    catalog = service("Catalog Service", replicas=3, ha=true, spof=false)
+    checkout = service("Checkout Service", replicas=3, ha=true, spof=false) | south_of(catalog, gap=68) | align_x(catalog)
+    pay_q = queue("Payment Queue", replicas=3, ha=true) | east_of(checkout, gap=84) | align_y(checkout)
+    ledger = store("Ledger DB", engine="pg17", encrypted=true, replicas=2, ha=true) | east_of(catalog, gap=84) | align_y(catalog)
+}
+
+flow(mobile.east -> envoy.west, protocol="https", encrypted=true, label="HTTPS")
+flow(envoy.east -> catalog.west, protocol="grpc", encrypted=true, label="browse")
+flow(envoy.east -> checkout.west, protocol="grpc", encrypted=true, label="order")
+flow(catalog.east -> ledger.west, protocol="sql", encrypted=true, label="stock")
+flow(checkout.east -> pay_q.west, protocol="amqp", encrypted=true, label="charge")
+flow(pay_q.north -> ledger.south, protocol="sql", encrypted=true, label="settle")

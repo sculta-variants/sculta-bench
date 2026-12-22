@@ -1,0 +1,74 @@
+{
+  "schema_version": "1.0",
+  "producer": {
+    "tool": "sculta",
+    "version": "0.4.8-dev",
+    "source_sha256": "ef5183bc0904a79a240824f6befb0915c9fd3355d503fa6b4111f4830a415fed"
+  },
+  "artifact_path": "part_bracket_ortho.svg",
+  "format": "svg",
+  "units": "mm",
+  "bounds": {
+    "width": 100.0,
+    "height": 50.0,
+    "intrinsic_px": null
+  },
+  "semantic_anchors": {
+    "outline": {
+      "bbox": [
+        0.0,
+        0.0,
+        100.0,
+        50.0
+      ],
+      "center": [
+        50.0,
+        25.0
+      ],
+      "ports": {}
+    },
+    "recess": {
+      "bbox": [
+        40.0,
+        17.0,
+        60.0,
+        33.0
+      ],
+      "center": [
+        50.0,
+        25.0
+      ],
+      "ports": {}
+    },
+    "bore_a": {
+      "bbox": [
+        19.0,
+        19.0,
+        31.0,
+        31.0
+      ],
+      "center": [
+        25.0,
+        25.0
+      ],
+      "ports": {}
+    },
+    "bore_b": {
+      "bbox": [
+        69.0,
+        19.0,
+        81.0,
+        31.0
+      ],
+      "center": [
+        75.0,
+        25.0
+      ],
+      "ports": {}
+    }
+  },
+  "palette_tokens": {},
+  "safe_zones": [],
+  "timing_cues": [],
+  "keepouts_3d": []
+}

@@ -1,0 +1,34 @@
+vars: {
+  d2-config: {
+    theme-id: 0
+  }
+}
+direction: right
+
+setup: Workspace Setup {
+  ws_name: Workspace Name {
+    width: 240
+    height: 48
+  }
+  email: Work Email {
+    width: 240
+    height: 48
+  }
+  create_btn: Create Workspace {
+    width: 180
+    height: 48
+  }
+  skip_btn: Skip Setup {
+    width: 156
+    height: 48
+  }
+}
+
+welcome: Welcome Checklist {
+  start_btn: Open Console {
+    width: 200
+    height: 48
+  }
+}
+
+setup.create_btn -> welcome: provision

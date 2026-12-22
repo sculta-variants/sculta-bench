@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1204" height="186" viewBox="0 0 1204 186">
+  <rect x="0" y="0" width="1204" height="186" fill="#0f172a"/>
+  <rect x="26" y="30" width="428" height="126" rx="10" fill="#172234" stroke="#64748b" stroke-width="1.5" stroke-dasharray="6,4"/>
+  <text x="40" y="52" font-family="IBM Plex Sans, sans-serif" font-size="12" font-weight="600" fill="#f8fafc">Analog Front-End (low-noise)</text>
+  <rect x="522" y="30" width="654" height="126" rx="10" fill="#172234" stroke="#64748b" stroke-width="1.5" stroke-dasharray="6,4"/>
+  <text x="536" y="52" font-family="IBM Plex Sans, sans-serif" font-size="12" font-weight="600" fill="#f8fafc">Digital Core (fixed-point)</text>
+  <rect x="46" y="78" width="166" height="56" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+  <text x="129" y="102.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#f8fafc">Anti-Alias Filter</text>
+  <text x="129" y="119.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#cbd5e1">fc = 20 kHz</text>
+  <rect x="286" y="78" width="148" height="56" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+  <text x="360" y="102.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#f8fafc">16-bit ADC</text>
+  <text x="360" y="119.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#cbd5e1">96 kS/s</text>
+  <rect x="542" y="78" width="156" height="56" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+  <text x="620" y="102.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#f8fafc">FIR Decimator</text>
+  <text x="620" y="119.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#cbd5e1">4x / 24 kS/s</text>
+  <rect x="774" y="78" width="156" height="56" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+  <text x="852" y="102.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#f8fafc">FFT Analyzer</text>
+  <text x="852" y="119.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#cbd5e1">1024-pt Hann</text>
+  <rect x="1006" y="78" width="148" height="56" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+  <text x="1080" y="102.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#f8fafc">Ring Buffer</text>
+  <text x="1080" y="119.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#cbd5e1">DMA 64 KB</text>
+  <path d="M 212 106 L 286 106" fill="none" stroke="#94a3b8" stroke-width="1.8"/>
+  <polygon points="286.00,106.00 278.00,110.20 278.00,101.80" fill="#94a3b8"/>
+  <rect x="226.00" y="96.00" width="46.00" height="20.00" rx="4" fill="#0f172a" stroke="none"/>
+  <text x="249.00" y="109.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#f8fafc">V_in</text>
+  <path d="M 434 106 L 542 106" fill="none" stroke="#94a3b8" stroke-width="1.8"/>
+  <polygon points="542.00,106.00 534.00,110.20 534.00,101.80" fill="#94a3b8"/>
+  <rect x="455.80" y="96.00" width="64.40" height="20.00" rx="4" fill="#0f172a" stroke="none"/>
+  <text x="488.00" y="109.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#f8fafc">96 kS/s</text>
+  <path d="M 698 106 L 774 106" fill="none" stroke="#94a3b8" stroke-width="1.8"/>
+  <polygon points="774.00,106.00 766.00,110.20 766.00,101.80" fill="#94a3b8"/>
+  <rect x="703.80" y="96.00" width="64.40" height="20.00" rx="4" fill="#0f172a" stroke="none"/>
+  <text x="736.00" y="109.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#f8fafc">24 kS/s</text>
+  <path d="M 930 106 L 1006 106" fill="none" stroke="#94a3b8" stroke-width="1.8"/>
+  <polygon points="1006.00,106.00 998.00,110.20 998.00,101.80" fill="#94a3b8"/>
+  <rect x="945.00" y="96.00" width="46.00" height="20.00" rx="4" fill="#0f172a" stroke="none"/>
+  <text x="968.00" y="109.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#f8fafc">bins</text>
+</svg>

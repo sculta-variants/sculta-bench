@@ -1,0 +1,149 @@
+{
+  "suite": "gate2_2d_smoke",
+  "version": "1.0.0",
+  "reference": "docs/04-benchmark-methodology.md#32-gate-2-suite--sculta-2d-vs-raw-llm-svg-mermaidd2--tikz-25-tasks",
+  "svg_oracle": "oracles/svg_oracle.py",
+  "dxf_oracle": "oracles/dxf_oracle.py",
+  "tasks": [
+    {
+      "id": "fig_01_memory_hierarchy",
+      "pack": "figure",
+      "category": "Technical & Scientific Figures",
+      "theme": "clean-light",
+      "prompt": "Create a clean light-theme computer architecture diagram of a memory hierarchy showing CPU Registers, L1 Cache, L2 Cache, Main DRAM, and NVMe SSD connected in a top-to-bottom latency/capacity flow with labeled bandwidth and latency links, grouped into On-Die SRAM and Off-Die Storage zones.",
+      "required_terms": [
+        "Registers",
+        "L1 Cache",
+        "DRAM",
+        "NVMe"
+      ],
+      "min_font_px": 9.0,
+      "oracle_opts": {},
+      "dxf_checks": null,
+      "assets": [],
+      "sculta_fixture": "fixtures/gate2/sculta/fig_01_memory_hierarchy.pipe",
+      "raw_svg_fixture": "fixtures/gate2/raw_svg/fig_01_memory_hierarchy.svg",
+      "d2_fixture": "fixtures/gate2/d2/fig_01_memory_hierarchy.d2",
+      "dot_fixture": "fixtures/gate2/dot/fig_01_memory_hierarchy.dot",
+      "ezdxf_fixture": null
+    },
+    {
+      "id": "arch_01_multiregion_vpc",
+      "pack": "arch",
+      "category": "System & Cloud Architecture",
+      "theme": "clean-light",
+      "prompt": "Create a clean light-theme cloud architecture diagram for multi-region active-passive VPC Failover with an External Client, Edge DNS zone, Primary Region VPC (API Gateway, Order Service, Primary Postgres), and Standby Region VPC (Standby API, Replica Postgres) using encrypted cross-zone flows and HA replicas.",
+      "required_terms": [
+        "Failover",
+        "Gateway",
+        "Postgres",
+        "Standby"
+      ],
+      "min_font_px": 9.0,
+      "oracle_opts": {
+        "max_crossings": 1
+      },
+      "dxf_checks": null,
+      "assets": [],
+      "sculta_fixture": "fixtures/gate2/sculta/arch_01_multiregion_vpc.pipe",
+      "raw_svg_fixture": "fixtures/gate2/raw_svg/arch_01_multiregion_vpc.svg",
+      "d2_fixture": "fixtures/gate2/d2/arch_01_multiregion_vpc.d2",
+      "dot_fixture": "fixtures/gate2/dot/arch_01_multiregion_vpc.dot",
+      "ezdxf_fixture": null
+    },
+    {
+      "id": "plan_01_two_bed_apartment",
+      "pack": "plan",
+      "category": "Architectural Floor Plans",
+      "theme": "blueprint",
+      "prompt": "Create a blueprint-theme architectural floor plan in meters for a compact two-bedroom apartment with an Entry Hallway (exterior egress door), Living Room, Primary Bedroom, Second Bedroom, and Bathroom, including furniture fixtures, interior doors with swing arcs, exterior windows, and wall dimensions.",
+      "required_terms": [
+        "Hallway",
+        "Living Room",
+        "Primary Bedroom",
+        "Bathroom"
+      ],
+      "min_font_px": 8.0,
+      "oracle_opts": {
+        "check_plan_egress": true,
+        "min_door_px": 56.0
+      },
+      "dxf_checks": null,
+      "assets": [],
+      "sculta_fixture": "fixtures/gate2/sculta/plan_01_two_bed_apartment.pipe",
+      "raw_svg_fixture": "fixtures/gate2/raw_svg/plan_01_two_bed_apartment.svg",
+      "d2_fixture": null,
+      "dot_fixture": null,
+      "ezdxf_fixture": null
+    },
+    {
+      "id": "cad_01_mounting_bracket",
+      "pack": "cad2d",
+      "category": "Mechanical 2D & Callouts",
+      "theme": "blueprint",
+      "prompt": "Create a blueprint-theme 1:1 millimeter mechanical engineering drawing on an A4 sheet of an L-profile aluminum mounting bracket with a 120.0 mm base, 4 mm corner fillets, two 12 mm mounting bores spaced 80.0 mm apart with centerlines, ANSI31 section hatching, linear and R6.0 radial dimensions, and a 6061-T6 material callout.",
+      "required_terms": [
+        "120.0",
+        "80.0",
+        "R6.0",
+        "6061-T6"
+      ],
+      "min_font_px": 8.0,
+      "oracle_opts": {},
+      "dxf_checks": {
+        "expected_insunits": 4,
+        "min_entities": 4,
+        "require_closed_contour": true,
+        "require_dimensions": true,
+        "expected_measurements": [
+          120.0,
+          80.0,
+          6.0
+        ],
+        "measurement_tol": 0.2,
+        "required_terms": [
+          "120.0",
+          "80.0",
+          "R6.0",
+          "6061-T6"
+        ]
+      },
+      "assets": [],
+      "sculta_fixture": "fixtures/gate2/sculta/cad_01_mounting_bracket.pipe",
+      "raw_svg_fixture": "fixtures/gate2/raw_svg/cad_01_mounting_bracket.svg",
+      "d2_fixture": null,
+      "dot_fixture": null,
+      "ezdxf_fixture": "fixtures/gate2/ezdxf/cad_01_mounting_bracket.py"
+    },
+    {
+      "id": "wire_03_mobile_checkout",
+      "pack": "wire",
+      "category": "UI Wireframes",
+      "theme": "clean-light",
+      "prompt": "Create a clean light-theme two-screen mobile checkout wireframe showing a Payment screen (Cardholder Name input, Promo Code input, and Pay Now button) transitioning via a labeled flow link to an Order Receipt screen with a Track Order button, all using accessible 48px-tall controls.",
+      "required_terms": [
+        "Payment",
+        "Promo",
+        "Pay Now",
+        "Track Order"
+      ],
+      "min_font_px": 9.0,
+      "oracle_opts": {
+        "min_target_px": 48.0,
+        "target_labels": [
+          "Cardholder Name",
+          "Promo Code",
+          "Pay Now",
+          "Track Order"
+        ]
+      },
+      "dxf_checks": null,
+      "assets": [],
+      "sculta_fixture": "fixtures/gate2/sculta/wire_03_mobile_checkout.pipe",
+      "raw_svg_fixture": "fixtures/gate2/raw_svg/wire_03_mobile_checkout.svg",
+      "d2_fixture": "fixtures/gate2/d2/wire_03_mobile_checkout.d2",
+      "dot_fixture": null,
+      "ezdxf_fixture": null
+    }
+  ]
+}

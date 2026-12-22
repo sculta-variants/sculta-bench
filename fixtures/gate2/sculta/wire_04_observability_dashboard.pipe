@@ -1,0 +1,18 @@
+pack("wire")
+units("px")
+theme("clean-dark")
+
+console = screen("Incident Console", device="desktop", w=600, h=440) {
+    top_nav = nav("Telemetry Nav", items=["Metrics", "Logs", "Traces"], orientation="horizontal", focus_order=1)
+    i_hdr = header("Active Incident P1", level=1) | south_of(top_nav, gap=20) | align_left(top_nav)
+    promql = form_field("PromQL Query", placeholder="rate(http_5xx[5m])", required=true, w=500, h=48, focus_order=2) | south_of(i_hdr, gap=20) | align_left(i_hdr)
+    run_btn = btn("Run Query", variant="primary", w=180, h=48, focus_order=3) | south_of(promql, gap=24) | align_left(promql)
+    ack_btn = btn("Acknowledge", variant="secondary", w=180, h=48, focus_order=4) | east_of(run_btn, gap=24) | align_y(run_btn)
+}
+
+detail = screen("Alert Detail", device="desktop", w=420, h=440) | east_of(console, gap=96) | align_top(console) {
+    d_hdr = header("Error Budget Impact", level=1)
+    esc_btn = btn("Escalate On-Call", variant="primary", w=220, h=48, focus_order=5) | south_of(d_hdr, gap=28) | align_left(d_hdr)
+}
+
+flow_link(ack_btn.east -> detail.west, label="inspect")

@@ -1,0 +1,16 @@
+pack("figure")
+units("px")
+theme("clean-dark")
+
+embed = node("Token Embedding", sublabel="[B, T, d_model]")
+ln1 = box("LayerNorm 1", sublabel="RMSNorm") | east_of(embed, gap=76) | align_y(embed)
+attn = box("Multi-Head Attention", sublabel="causal mask") | east_of(ln1, gap=84) | align_y(ln1)
+mlp = box("Feed-Forward MLP", sublabel="SwiGLU 4x") | south_of(attn, gap=76) | align_x(attn)
+ln2 = box("LayerNorm 2", sublabel="final norm") | west_of(mlp, gap=84) | align_y(mlp)
+logits = node("Output Logits", sublabel="[B, T, vocab]") | west_of(ln2, gap=76) | align_y(ln2)
+
+arrow(embed.east -> ln1.west, role="flow", label="tokens")
+arrow(ln1.east -> attn.west, role="flow", label="QKV")
+arrow(attn.south -> mlp.north, role="flow", label="resid + attn")
+arrow(mlp.west -> ln2.east, role="flow", label="resid + mlp")
+arrow(ln2.west -> logits.east, role="flow", label="LM head")

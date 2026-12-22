@@ -1,0 +1,35 @@
+digraph microservice_mesh {
+  rankdir=LR;
+  bgcolor="#0f172a";
+  graph [fontname="IBM Plex Sans", fontsize=12, pad="0.35", nodesep="0.6", ranksep="0.8", labeljust="l", fontcolor="#f8fafc"];
+  node [shape=box, style="rounded,filled", fontname="IBM Plex Sans", fontsize=11, fillcolor="#1e293b", color="#64748b", fontcolor="#f8fafc", margin="0.22,0.12"];
+  edge [fontname="IBM Plex Sans", fontsize=10, color="#94a3b8", fontcolor="#f8fafc"];
+  mobile [label="Mobile App"];
+  subgraph cluster_pub {
+    label="Public Edge";
+    labelloc="t";
+    style="rounded,filled";
+    fillcolor="#172234";
+    color="#64748b";
+    fontcolor="#f8fafc";
+    envoy [label="Ingress Envoy (HA x3)"];
+  }
+  subgraph cluster_mesh {
+    label="Private Mesh";
+    labelloc="t";
+    style="rounded,filled";
+    fillcolor="#172234";
+    color="#64748b";
+    fontcolor="#f8fafc";
+    catalog [label="Catalog Service (HA x3)"];
+    checkout [label="Checkout Service (HA x3)"];
+    pay_q [label="Payment Queue (HA x3)"];
+    ledger [label="Ledger DB (pg17)"];
+  }
+  mobile -> envoy [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>HTTPS</TD></TR></TABLE>>];
+  envoy -> catalog [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>browse</TD></TR></TABLE>>];
+  envoy -> checkout [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>order</TD></TR></TABLE>>];
+  catalog -> ledger [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>stock</TD></TR></TABLE>>];
+  checkout -> pay_q [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>charge</TD></TR></TABLE>>];
+  pay_q -> ledger [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>settle</TD></TR></TABLE>>];
+}

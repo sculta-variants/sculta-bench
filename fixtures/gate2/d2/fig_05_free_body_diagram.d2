@@ -1,0 +1,49 @@
+vars: {
+  d2-config: {
+    theme-id: 0
+  }
+}
+direction: right
+
+diagram: "" {
+  grid-rows: 3
+  grid-columns: 3
+  grid-gap: 72
+  style.fill: transparent
+  style.stroke: transparent
+
+  moment: Reaction Moment (Mz = 900 N-m)
+  load: Applied Load (450 N)
+  spacer_tr: "" {
+    style.opacity: 0
+    width: 1
+    height: 1
+  }
+
+  wall: Cantilever Wall (fixed support)
+  beam: Beam Mass (12 kg | L = 2 m)
+  friction: Friction Force (95 N)
+
+  reaction: Support Reaction (Ry = 568 N)
+  gravity: Gravity Force (118 N)
+  note: Static Equilibrium: sum F = 0, sum M = 0
+}
+
+diagram.moment -> diagram.wall: Mz {
+  style.fill: "#ffffff"
+}
+diagram.reaction -> diagram.wall: +Ry {
+  style.fill: "#ffffff"
+}
+diagram.wall -> diagram.beam: fixed {
+  style.fill: "#ffffff"
+}
+diagram.load -> diagram.beam: -450 N {
+  style.fill: "#ffffff"
+}
+diagram.beam -> diagram.gravity: -mg {
+  style.fill: "#ffffff"
+}
+diagram.friction -> diagram.beam: -Fx {
+  style.fill: "#ffffff"
+}

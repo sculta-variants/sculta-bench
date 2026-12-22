@@ -1,0 +1,25 @@
+vars: {
+  d2-config: {
+    theme-id: 201
+  }
+}
+direction: right
+
+admin: Tenant Admin
+
+cp: Control Plane {
+  router: Edge Router (HA x3)
+  t_api: Tenant API (HA x3)
+  billing: Billing Worker (HA x2)
+  router -> t_api: authz
+  t_api -> billing: meter
+}
+
+dp: Data Plane {
+  shard: Shard Router (HA x3)
+  t_store: Tenant Store (pg17)
+  shard -> t_store: tenant sql
+}
+
+admin -> cp.router: HTTPS
+cp.t_api -> dp.shard: dispatch

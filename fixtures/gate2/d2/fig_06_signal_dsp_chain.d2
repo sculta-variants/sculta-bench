@@ -1,0 +1,30 @@
+vars: {
+  d2-config: {
+    theme-id: 201
+  }
+}
+direction: right
+
+analog: Analog Front-End {
+  aaf: Anti-Alias Filter (20 kHz)
+  adc: 16-bit ADC (96 kS/s)
+  aaf -> adc: V_in {
+    style.fill: "#0f172a"
+  }
+}
+
+digital: Digital Core {
+  dec: FIR Decimator (24 kS/s)
+  fft: FFT Analyzer (1024-pt)
+  buf: Ring Buffer (DMA 64 KB)
+  dec -> fft: 24 kS/s {
+    style.fill: "#0f172a"
+  }
+  fft -> buf: bins {
+    style.fill: "#0f172a"
+  }
+}
+
+analog.adc -> digital.dec: 96 kS/s {
+  style.fill: "#0f172a"
+}

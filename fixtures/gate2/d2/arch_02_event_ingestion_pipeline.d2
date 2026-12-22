@@ -1,0 +1,33 @@
+vars: {
+  d2-config: {
+    theme-id: 0
+  }
+}
+direction: right
+
+iot: IoT Edge Devices
+
+dmz: DMZ Ingest {
+  label.near: outside-bottom-left
+  collector: Ingest Collector (HA x3)
+}
+
+analytics: Private Analytics {
+  label.near: outside-bottom-left
+  kafka: Kafka Broker (queue x3)
+  proc: Stream Processor (HA x4)
+  lake: Parquet Lake (Iceberg)
+  kafka -> proc: consume {
+    style.fill: "#ffffff"
+  }
+  proc -> lake: flush {
+    style.fill: "#ffffff"
+  }
+}
+
+iot -> dmz.collector: MQTTS {
+  style.fill: "#ffffff"
+}
+dmz.collector -> analytics.kafka: publish {
+  style.fill: "#ffffff"
+}

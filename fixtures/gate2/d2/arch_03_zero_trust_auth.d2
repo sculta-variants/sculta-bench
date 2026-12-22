@@ -1,0 +1,33 @@
+vars: {
+  d2-config: {
+    theme-id: 0
+  }
+}
+direction: right
+
+user: Workforce Client
+
+edge: Edge Perimeter {
+  label.near: outside-bottom-left
+  proxy: Identity Proxy (HA x2)
+}
+
+id_core: Identity Core {
+  label.near: outside-bottom-left
+  oidc: OIDC Provider (HA x2)
+  policy: Policy Engine (HA x2)
+  vault: Vault Secrets (HA x3)
+  oidc -> policy: claims {
+    style.fill: "#ffffff"
+  }
+  policy -> vault: lease {
+    style.fill: "#ffffff"
+  }
+}
+
+user -> edge.proxy: TLS 1.3 {
+  style.fill: "#ffffff"
+}
+edge.proxy -> id_core.oidc: JWT check {
+  style.fill: "#ffffff"
+}

@@ -1,0 +1,22 @@
+vars: {
+  d2-config: {
+    theme-id: 201
+  }
+}
+direction: right
+
+illum: Illumination Stage (532 nm CW) {
+  laser: Laser Source (532 nm)
+  coll: Beam Collimator (f = 50 mm)
+  lens: Focusing Lens (NA 0.45)
+  laser -> coll: 532 nm
+  coll -> lens: collimated
+}
+
+detect: Detection Stage (confocal) {
+  dichroic: Dichroic Mirror (550 nm LP)
+  cmos: CMOS Detector (16-bit 4K)
+  dichroic -> cmos: emission
+}
+
+illum.lens -> detect.dichroic: focused

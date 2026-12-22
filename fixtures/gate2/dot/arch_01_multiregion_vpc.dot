@@ -1,0 +1,45 @@
+digraph multiregion_vpc {
+  rankdir=LR;
+  bgcolor="#ffffff";
+  graph [fontname="IBM Plex Sans", fontsize=12, pad="0.35", nodesep="0.6", ranksep="0.8", labeljust="l", fontcolor="#0f172a"];
+  node [shape=box, style="rounded,filled", fontname="IBM Plex Sans", fontsize=11, fillcolor="#f8fafc", color="#64748b", fontcolor="#0f172a", margin="0.22,0.12"];
+  edge [fontname="IBM Plex Sans", fontsize=10, color="#334155", fontcolor="#0f172a"];
+  client [label="External Client"];
+  subgraph cluster_edge {
+    label="Edge DNS";
+    labelloc="t";
+    style="rounded,filled";
+    fillcolor="#f1f5f9";
+    color="#64748b";
+    fontcolor="#0f172a";
+    dns [label="Geo Failover DNS (HA x2)"];
+  }
+  subgraph cluster_primary {
+    label="Primary Region VPC";
+    labelloc="t";
+    style="rounded,filled";
+    fillcolor="#f1f5f9";
+    color="#64748b";
+    fontcolor="#0f172a";
+    gw [label="API Gateway (HA x3)"];
+    orders [label="Order Service (HA x3)"];
+    pg_pri [label="Primary Postgres (pg17)"];
+  }
+  subgraph cluster_standby {
+    label="Standby Region VPC";
+    labelloc="b";
+    style="rounded,filled";
+    fillcolor="#f1f5f9";
+    color="#64748b";
+    fontcolor="#0f172a";
+    dr_api [label="Standby API (HA x2)"];
+    pg_rep [label="Replica Postgres (pg17)"];
+  }
+  client -> dns [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>TLS 1.3</TD></TR></TABLE>>];
+  dns -> gw [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>active</TD></TR></TABLE>>];
+  dns -> dr_api [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>failover</TD></TR></TABLE>>];
+  gw -> orders [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>mTLS</TD></TR></TABLE>>];
+  orders -> pg_pri [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>write</TD></TR></TABLE>>];
+  pg_pri -> pg_rep [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>WAL sync</TD></TR></TABLE>>];
+  dr_api -> pg_rep [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>read</TD></TR></TABLE>>];
+}

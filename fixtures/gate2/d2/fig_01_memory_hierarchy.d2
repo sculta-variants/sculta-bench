@@ -1,0 +1,23 @@
+vars: {
+  d2-config: {
+    theme-id: 0
+  }
+}
+direction: down
+
+on_die: On-Die SRAM {
+  regs: CPU Registers (0.3 ns | 1 KB)
+  l1: L1 Cache (1 ns | 64 KB)
+  l2: L2 Cache (4 ns | 1 MB)
+  regs -> l1: 1 cycle
+  l1 -> l2: 128 B/cyc
+}
+
+off_die: Off-Die Storage {
+  label.near: outside-bottom-left
+  dram: Main DRAM (65 ns | 64 GB)
+  nvme: NVMe SSD (80 us | 4 TB)
+  dram -> nvme: PCIe Gen5
+}
+
+on_die.l2 -> off_die.dram: 64 GB/s

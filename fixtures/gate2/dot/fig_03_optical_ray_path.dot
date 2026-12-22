@@ -1,0 +1,32 @@
+digraph optical_ray_path {
+  rankdir=LR;
+  bgcolor="#0d2d53";
+  graph [fontname="IBM Plex Sans", fontsize=12, pad="0.35", nodesep="0.6", ranksep="0.8", labeljust="l", fontcolor="#f1f5f9"];
+  node [shape=box, style="rounded,filled", fontname="IBM Plex Sans", fontsize=11, fillcolor="#133a68", color="#93c5fd", fontcolor="#f1f5f9", margin="0.22,0.12"];
+  edge [fontname="IBM Plex Sans", fontsize=10, color="#bae6fd", fontcolor="#f1f5f9"];
+  subgraph cluster_illum {
+    label="Illumination Stage";
+    labelloc="t";
+    style="rounded,filled";
+    fillcolor="#0f325b";
+    color="#93c5fd";
+    fontcolor="#f1f5f9";
+    laser [label="Laser Source (532 nm)"];
+    coll [label="Beam Collimator (f=50mm)"];
+    lens [label="Focusing Lens (NA 0.45)"];
+  }
+  subgraph cluster_detect {
+    label="Detection Stage";
+    labelloc="t";
+    style="rounded,filled";
+    fillcolor="#0f325b";
+    color="#93c5fd";
+    fontcolor="#f1f5f9";
+    dichroic [label="Dichroic Mirror (550 nm)"];
+    cmos [label="CMOS Detector (16-bit)"];
+  }
+  laser -> coll [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>532 nm</TD></TR></TABLE>>];
+  coll -> lens [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>collimated</TD></TR></TABLE>>];
+  lens -> dichroic [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>focused</TD></TR></TABLE>>];
+  dichroic -> cmos [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>emission</TD></TR></TABLE>>];
+}

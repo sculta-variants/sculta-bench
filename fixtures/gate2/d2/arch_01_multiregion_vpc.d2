@@ -1,0 +1,47 @@
+vars: {
+  d2-config: {
+    theme-id: 0
+  }
+}
+direction: right
+
+client: External Client
+
+edge: Edge DNS (DMZ) {
+  label.near: outside-bottom-left
+  dns: Geo Failover DNS (HA x2)
+}
+
+primary: Primary Region VPC {
+  gw: API Gateway (HA x3)
+  orders: Order Service (HA x3)
+  pg_pri: Primary Postgres (pg17)
+  gw -> orders: mTLS {
+    style.fill: "#ffffff"
+  }
+  orders -> pg_pri: write {
+    style.fill: "#ffffff"
+  }
+}
+
+standby: Standby Region VPC {
+  label.near: outside-bottom-left
+  dr_api: Standby API (HA x2)
+  pg_rep: Replica Postgres (pg17)
+  dr_api -> pg_rep: read {
+    style.fill: "#ffffff"
+  }
+}
+
+client -> edge.dns: TLS 1.3 {
+  style.fill: "#ffffff"
+}
+edge.dns -> primary.gw: active {
+  style.fill: "#ffffff"
+}
+edge.dns -> standby.dr_api: failover {
+  style.fill: "#ffffff"
+}
+primary.pg_pri -> standby.pg_rep: WAL sync {
+  style.fill: "#ffffff"
+}

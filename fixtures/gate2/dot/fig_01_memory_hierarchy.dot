@@ -1,0 +1,32 @@
+digraph memory_hierarchy {
+  rankdir=TB;
+  bgcolor="#ffffff";
+  graph [fontname="IBM Plex Sans", fontsize=12, pad="0.35", nodesep="0.6", ranksep="0.8", labeljust="l", fontcolor="#0f172a"];
+  node [shape=box, style="rounded,filled", fontname="IBM Plex Sans", fontsize=11, fillcolor="#f8fafc", color="#64748b", fontcolor="#0f172a", margin="0.22,0.12"];
+  edge [fontname="IBM Plex Sans", fontsize=10, color="#334155", fontcolor="#0f172a"];
+  subgraph cluster_on_die {
+    label="On-Die SRAM";
+    labelloc="t";
+    style="rounded,filled";
+    fillcolor="#f1f5f9";
+    color="#64748b";
+    fontcolor="#0f172a";
+    regs [label="CPU Registers (0.3 ns | 1 KB)"];
+    l1 [label="L1 Cache (1 ns | 64 KB)"];
+    l2 [label="L2 Cache (4 ns | 1 MB)"];
+  }
+  subgraph cluster_off_die {
+    label="Off-Die Storage";
+    labelloc="b";
+    style="rounded,filled";
+    fillcolor="#f1f5f9";
+    color="#64748b";
+    fontcolor="#0f172a";
+    dram [label="Main DRAM (65 ns | 64 GB)"];
+    nvme [label="NVMe SSD (80 us | 4 TB)"];
+  }
+  regs -> l1 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>1 cycle</TD></TR></TABLE>>];
+  l1 -> l2 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>128 B/cyc</TD></TR></TABLE>>];
+  l2 -> dram [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>64 GB/s</TD></TR></TABLE>>];
+  dram -> nvme [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>PCIe Gen5</TD></TR></TABLE>>];
+}

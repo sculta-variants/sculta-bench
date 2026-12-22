@@ -1,0 +1,18 @@
+digraph fsm_protocol {
+  rankdir=LR;
+  bgcolor="#ffffff";
+  graph [fontname="IBM Plex Sans", fontsize=12, pad="0.35", nodesep="0.65", ranksep="0.85", labeljust="l", fontcolor="#0f172a"];
+  node [shape=box, style="rounded,filled", fontname="IBM Plex Sans", fontsize=11, fillcolor="#f8fafc", color="#64748b", fontcolor="#0f172a", margin="0.22,0.12"];
+  edge [fontname="IBM Plex Sans", fontsize=10, color="#334155", fontcolor="#0f172a", arrowsize="1.2"];
+  closed [label="Closed (idle)"];
+  syn_sent [label="SynSent (await ACK)"];
+  established [label="Established (data stream)"];
+  closing [label="Closing (drain TX)"];
+  time_wait [label="TimeWait (2x MSL)"];
+  note [shape=box, style="filled", fillcolor="#eff6ff", color="#2563eb", label="Retry Policy: max 5, exp backoff"];
+  closed -> syn_sent [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>SYN</TD></TR></TABLE>>];
+  syn_sent -> established [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>SYN-ACK</TD></TR></TABLE>>];
+  established -> closing [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>FIN</TD></TR></TABLE>>];
+  closing -> time_wait [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>FIN-ACK</TD></TR></TABLE>>];
+  time_wait -> closed [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>Timeout</TD></TR></TABLE>>];
+}

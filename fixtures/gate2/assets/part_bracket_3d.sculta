@@ -1,0 +1,6 @@
+units("mm")
+plate = box(100, 50, 12) | move(50, 25, 6)
+recess = box(20, 16, 16) | move(50, 25, 6)
+bore_a = cyl(6, 16, segs=32, axis=z) | move(25, 25, 6)
+bore_b = cyl(6, 16, segs=32, axis=z) | move(75, 25, 6)
+bracket = plate | cut(recess) | cut(bore_a) | cut(bore_b)

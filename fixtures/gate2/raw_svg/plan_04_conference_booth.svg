@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="816" height="668" viewBox="0 0 816 668">
+  <rect x="0" y="0" width="816" height="668" fill="#ffffff"/>
+  <rect x="36" y="76" width="208" height="256" fill="#f8fafc" stroke="#0f172a" stroke-width="4"/>
+  <rect x="244" y="76" width="144" height="480" fill="#f8fafc" stroke="#0f172a" stroke-width="4"/>
+  <rect x="388" y="76" width="384" height="272" fill="#f8fafc" stroke="#0f172a" stroke-width="4"/>
+  <rect x="388" y="348" width="384" height="208" fill="#f8fafc" stroke="#0f172a" stroke-width="4"/>
+  <rect x="272" y="552" width="88" height="8" fill="#f8fafc" stroke="none"/>
+  <line x1="272" y1="556" x2="272" y2="644" stroke="#1d4ed8" stroke-width="2"/>
+  <path d="M 272 644 A 88 88 0 0 0 360 556" fill="none" stroke="#1d4ed8" stroke-width="1.2" stroke-dasharray="4,3"/>
+  <rect x="384" y="172" width="8" height="80" fill="#f8fafc" stroke="none"/>
+  <line x1="388" y1="172" x2="468" y2="172" stroke="#1d4ed8" stroke-width="2"/>
+  <path d="M 468 172 A 80 80 0 0 1 388 252" fill="none" stroke="#1d4ed8" stroke-width="1.2" stroke-dasharray="4,3"/>
+  <rect x="384" y="420" width="8" height="76" fill="#f8fafc" stroke="none"/>
+  <line x1="388" y1="420" x2="464" y2="420" stroke="#1d4ed8" stroke-width="2"/>
+  <path d="M 464 420 A 76 76 0 0 1 388 496" fill="none" stroke="#1d4ed8" stroke-width="1.2" stroke-dasharray="4,3"/>
+  <rect x="240" y="156" width="8" height="72" fill="#f8fafc" stroke="none"/>
+  <line x1="244" y1="156" x2="172" y2="156" stroke="#1d4ed8" stroke-width="2"/>
+  <path d="M 172 156 A 72 72 0 0 0 244 228" fill="none" stroke="#1d4ed8" stroke-width="1.2" stroke-dasharray="4,3"/>
+  <rect x="508" y="73" width="160" height="6" fill="#1d4ed8" stroke="#0f172a" stroke-width="1"/>
+  <rect x="580" y="124" width="144" height="72" rx="3" fill="#e2e8f0" stroke="#64748b" stroke-width="1.5"/>
+  <text x="652" y="164" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#0f172a">Demo Kiosk</text>
+  <text x="140" y="208" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" font-weight="600" fill="#0f172a">AV Closet</text>
+  <text x="316" y="320" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" font-weight="600" fill="#0f172a">Entry Promenade</text>
+  <text x="580" y="324" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" font-weight="600" fill="#0f172a">Demo Stage</text>
+  <text x="580" y="456" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" font-weight="600" fill="#0f172a">Meeting Lounge</text>
+  <line x1="36" y1="42" x2="244" y2="42" stroke="#334155" stroke-width="1.2"/>
+  <line x1="36" y1="36" x2="36" y2="48" stroke="#334155" stroke-width="1.2"/>
+  <line x1="244" y1="36" x2="244" y2="48" stroke="#334155" stroke-width="1.2"/>
+  <rect x="112.4" y="32.0" width="55.2" height="20" rx="3" fill="#ffffff"/>
+  <text x="140.0" y="46.0" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#0f172a">2.60 m</text>
+  <line x1="388" y1="42" x2="772" y2="42" stroke="#334155" stroke-width="1.2"/>
+  <line x1="388" y1="36" x2="388" y2="48" stroke="#334155" stroke-width="1.2"/>
+  <line x1="772" y1="36" x2="772" y2="48" stroke="#334155" stroke-width="1.2"/>
+  <rect x="552.4" y="32.0" width="55.2" height="20" rx="3" fill="#ffffff"/>
+  <text x="580.0" y="46.0" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#0f172a">4.80 m</text>
+</svg>

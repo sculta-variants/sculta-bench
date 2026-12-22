@@ -1,0 +1,28 @@
+pack("arch")
+units("px")
+theme("clean-light")
+
+client = actor("External Client", external=true)
+
+edge = zone("Edge DNS", trust="dmz") | east_of(client, gap=72) | align_y(client) {
+    dns = service("Geo Failover DNS", replicas=2, ha=true, spof=false)
+}
+
+primary = zone("Primary Region VPC", trust="private") | east_of(edge, gap=88) | align_top(edge) {
+    gw = service("API Gateway", replicas=3, ha=true, spof=false)
+    orders = service("Order Service", replicas=3, ha=true, spof=false) | east_of(gw, gap=72) | align_y(gw)
+    pg_pri = store("Primary Postgres", engine="pg17", encrypted=true, replicas=2, ha=true) | east_of(orders, gap=72) | align_y(orders)
+}
+
+standby = zone("Standby Region VPC", trust="private-dr") | south_of(primary, gap=72) | align_left(primary) {
+    dr_api = service("Standby API", replicas=2, ha=true, spof=false)
+    pg_rep = store("Replica Postgres", engine="pg17", encrypted=true, replicas=2, ha=true) | east_of(dr_api, gap=140) | align_y(dr_api)
+}
+
+flow(client.east -> dns.west, protocol="https", encrypted=true, label="TLS 1.3")
+flow(dns.east -> gw.west, protocol="https", encrypted=true, label="active")
+flow(dns.south -> dr_api.west, protocol="https", encrypted=true, label="failover")
+flow(gw.east -> orders.west, protocol="grpc", encrypted=true, label="mTLS")
+flow(orders.east -> pg_pri.west, protocol="sql", encrypted=true, label="write")
+flow(pg_pri.south -> pg_rep.north, protocol="wal", encrypted=true, label="WAL sync")
+flow(dr_api.east -> pg_rep.west, protocol="sql", encrypted=true, label="read")

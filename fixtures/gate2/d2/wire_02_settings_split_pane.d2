@@ -1,0 +1,50 @@
+vars: {
+  d2-config: {
+    theme-id: 0
+  }
+}
+direction: right
+
+settings: Workspace Settings {
+  nav: Settings Nav {
+    grid-columns: 1
+    grid-gap: 10
+    profile: Profile {
+      width: 140
+      height: 44
+    }
+    security: Security {
+      width: 140
+      height: 44
+    }
+    billing: Billing {
+      width: 140
+      height: 44
+    }
+  }
+  api_key: API Key {
+    width: 240
+    height: 48
+  }
+  webhook: Webhook URL {
+    width: 240
+    height: 48
+  }
+  save_btn: Save Changes {
+    width: 180
+    height: 48
+  }
+  rotate_btn: Rotate Key {
+    width: 180
+    height: 48
+  }
+}
+
+confirm: Confirm Rotation {
+  confirm_btn: Confirm Rotate {
+    width: 200
+    height: 48
+  }
+}
+
+settings.rotate_btn -> confirm: rotate

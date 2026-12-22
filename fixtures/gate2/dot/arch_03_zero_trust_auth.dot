@@ -1,0 +1,32 @@
+digraph zero_trust_auth {
+  rankdir=LR;
+  bgcolor="#ffffff";
+  graph [fontname="IBM Plex Sans", fontsize=12, pad="0.35", nodesep="0.6", ranksep="0.8", labeljust="l", fontcolor="#0f172a"];
+  node [shape=box, style="rounded,filled", fontname="IBM Plex Sans", fontsize=11, fillcolor="#f8fafc", color="#64748b", fontcolor="#0f172a", margin="0.22,0.12"];
+  edge [fontname="IBM Plex Sans", fontsize=10, color="#334155", fontcolor="#0f172a"];
+  user [label="Workforce Client"];
+  subgraph cluster_edge {
+    label="Edge Perimeter";
+    labelloc="t";
+    style="rounded,filled";
+    fillcolor="#f1f5f9";
+    color="#64748b";
+    fontcolor="#0f172a";
+    proxy [label="Identity Proxy (HA x2)"];
+  }
+  subgraph cluster_id_core {
+    label="Identity Core";
+    labelloc="t";
+    style="rounded,filled";
+    fillcolor="#f1f5f9";
+    color="#64748b";
+    fontcolor="#0f172a";
+    oidc [label="OIDC Provider (HA x2)"];
+    policy [label="Policy Engine (HA x2)"];
+    vault [label="Vault Secrets (HA x3)"];
+  }
+  user -> proxy [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>TLS 1.3</TD></TR></TABLE>>];
+  proxy -> oidc [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>JWT check</TD></TR></TABLE>>];
+  oidc -> policy [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>claims</TD></TR></TABLE>>];
+  policy -> vault [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>lease</TD></TR></TABLE>>];
+}

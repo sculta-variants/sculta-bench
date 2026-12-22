@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="948" height="320" viewBox="0 0 948 320">
+  <rect x="0" y="0" width="948" height="320" fill="#0f172a"/>
+  <rect x="230" y="30" width="424" height="260" rx="10" fill="#172234" stroke="#64748b" stroke-width="1.5" stroke-dasharray="6,4"/>
+  <text x="244" y="52" font-family="IBM Plex Sans, sans-serif" font-size="12" font-weight="600" fill="#f8fafc">Control Plane (control)</text>
+  <rect x="724" y="30" width="196" height="260" rx="10" fill="#172234" stroke="#64748b" stroke-width="1.5" stroke-dasharray="6,4"/>
+  <text x="738" y="52" font-family="IBM Plex Sans, sans-serif" font-size="12" font-weight="600" fill="#f8fafc">Data Plane (data)</text>
+  <rect x="24" y="78" width="144" height="56" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+  <text x="96" y="102.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#f8fafc">Tenant Admin</text>
+  <text x="96" y="119.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#cbd5e1">external</text>
+  <rect x="250" y="78" width="150" height="56" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+  <text x="325" y="102.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#f8fafc">Edge Router</text>
+  <text x="325" y="119.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#cbd5e1">HA x3</text>
+  <rect x="482" y="78" width="152" height="56" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+  <text x="558" y="102.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#f8fafc">Tenant API</text>
+  <text x="558" y="119.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#cbd5e1">HA x3</text>
+  <rect x="482" y="210" width="152" height="56" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+  <text x="558" y="234.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#f8fafc">Billing Worker</text>
+  <text x="558" y="251.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#cbd5e1">HA x2</text>
+  <rect x="744" y="78" width="156" height="56" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+  <text x="822" y="102.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#f8fafc">Shard Router</text>
+  <text x="822" y="119.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#cbd5e1">HA x3</text>
+  <rect x="744" y="210" width="156" height="56" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+  <text x="822" y="234.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#f8fafc">Tenant Store</text>
+  <text x="822" y="251.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#cbd5e1">pg17 enc</text>
+  <path d="M 168 106 L 250 106" fill="none" stroke="#94a3b8" stroke-width="1.8"/>
+  <polygon points="250.00,106.00 242.00,110.20 242.00,101.80" fill="#94a3b8"/>
+  <rect x="184.00" y="96.00" width="50.00" height="20.00" rx="4" fill="#0f172a" stroke="none"/>
+  <text x="209.00" y="109.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#f8fafc">HTTPS</text>
+  <path d="M 400 106 L 482 106" fill="none" stroke="#94a3b8" stroke-width="1.8"/>
+  <polygon points="482.00,106.00 474.00,110.20 474.00,101.80" fill="#94a3b8"/>
+  <rect x="416.00" y="96.00" width="50.00" height="20.00" rx="4" fill="#0f172a" stroke="none"/>
+  <text x="441.00" y="109.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#f8fafc">authz</text>
+  <path d="M 558 134 L 558 210" fill="none" stroke="#94a3b8" stroke-width="1.8"/>
+  <polygon points="558.00,210.00 553.80,202.00 562.20,202.00" fill="#94a3b8"/>
+  <rect x="533.00" y="162.00" width="50.00" height="20.00" rx="4" fill="#0f172a" stroke="none"/>
+  <text x="558.00" y="175.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#f8fafc">meter</text>
+  <path d="M 634 106 L 744 106" fill="none" stroke="#94a3b8" stroke-width="1.8"/>
+  <polygon points="744.00,106.00 736.00,110.20 736.00,101.80" fill="#94a3b8"/>
+  <rect x="653.20" y="96.00" width="71.60" height="20.00" rx="4" fill="#0f172a" stroke="none"/>
+  <text x="689.00" y="109.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#f8fafc">dispatch</text>
+  <path d="M 822 134 L 822 210" fill="none" stroke="#94a3b8" stroke-width="1.8"/>
+  <polygon points="822.00,210.00 817.80,202.00 826.20,202.00" fill="#94a3b8"/>
+  <rect x="779.00" y="162.00" width="86.00" height="20.00" rx="4" fill="#0f172a" stroke="none"/>
+  <text x="822.00" y="175.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#f8fafc">tenant sql</text>
+</svg>

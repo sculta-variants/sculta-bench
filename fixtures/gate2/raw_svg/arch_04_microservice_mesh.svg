@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="990" height="324" viewBox="0 0 990 324">
+  <rect x="0" y="0" width="990" height="324" fill="#0f172a"/>
+  <rect x="226" y="94" width="196" height="130" rx="10" fill="#172234" stroke="#64748b" stroke-width="1.5" stroke-dasharray="6,4"/>
+  <text x="240" y="116" font-family="IBM Plex Sans, sans-serif" font-size="12" font-weight="600" fill="#f8fafc">Public Edge (dmz)</text>
+  <rect x="494" y="30" width="468" height="264" rx="10" fill="#172234" stroke="#64748b" stroke-width="1.5" stroke-dasharray="6,4"/>
+  <text x="508" y="52" font-family="IBM Plex Sans, sans-serif" font-size="12" font-weight="600" fill="#f8fafc">Private Mesh (private)</text>
+  <rect x="24" y="144" width="140" height="56" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+  <text x="94" y="168.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#f8fafc">Mobile App</text>
+  <text x="94" y="185.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#cbd5e1">external</text>
+  <rect x="246" y="144" width="156" height="56" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+  <text x="324" y="168.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#f8fafc">Ingress Envoy</text>
+  <text x="324" y="185.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#cbd5e1">HA x3</text>
+  <rect x="514" y="78" width="164" height="56" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+  <text x="596" y="102.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#f8fafc">Catalog Service</text>
+  <text x="596" y="119.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#cbd5e1">HA x3</text>
+  <rect x="514" y="214" width="164" height="56" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+  <text x="596" y="238.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#f8fafc">Checkout Service</text>
+  <text x="596" y="255.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#cbd5e1">HA x3</text>
+  <rect x="776" y="78" width="162" height="56" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+  <text x="857" y="102.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#f8fafc">Ledger DB</text>
+  <text x="857" y="119.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#cbd5e1">pg17 enc</text>
+  <rect x="776" y="214" width="162" height="56" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+  <text x="857" y="238.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#f8fafc">Payment Queue</text>
+  <text x="857" y="255.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#cbd5e1">queue x3</text>
+  <path d="M 164 172 L 246 172" fill="none" stroke="#94a3b8" stroke-width="1.8"/>
+  <polygon points="246.00,172.00 238.00,176.20 238.00,167.80" fill="#94a3b8"/>
+  <rect x="180.00" y="162.00" width="50.00" height="20.00" rx="4" fill="#0f172a" stroke="none"/>
+  <text x="205.00" y="175.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#f8fafc">HTTPS</text>
+  <path d="M 402 172 L 454 172 L 454 106 L 514 106" fill="none" stroke="#94a3b8" stroke-width="1.8"/>
+  <polygon points="514.00,106.00 506.00,110.20 506.00,101.80" fill="#94a3b8"/>
+  <rect x="425.40" y="96.00" width="57.20" height="20.00" rx="4" fill="#0f172a" stroke="none"/>
+  <text x="454.00" y="109.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#f8fafc">browse</text>
+  <path d="M 324 200 L 324 242 L 514 242" fill="none" stroke="#94a3b8" stroke-width="1.8"/>
+  <polygon points="514.00,242.00 506.00,246.20 506.00,237.80" fill="#94a3b8"/>
+  <rect x="399.00" y="232.00" width="50.00" height="20.00" rx="4" fill="#0f172a" stroke="none"/>
+  <text x="424.00" y="245.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#f8fafc">order</text>
+  <path d="M 678 106 L 776 106" fill="none" stroke="#94a3b8" stroke-width="1.8"/>
+  <polygon points="776.00,106.00 768.00,110.20 768.00,101.80" fill="#94a3b8"/>
+  <rect x="702.00" y="96.00" width="50.00" height="20.00" rx="4" fill="#0f172a" stroke="none"/>
+  <text x="727.00" y="109.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#f8fafc">stock</text>
+  <path d="M 678 242 L 776 242" fill="none" stroke="#94a3b8" stroke-width="1.8"/>
+  <polygon points="776.00,242.00 768.00,246.20 768.00,237.80" fill="#94a3b8"/>
+  <rect x="698.40" y="232.00" width="57.20" height="20.00" rx="4" fill="#0f172a" stroke="none"/>
+  <text x="727.00" y="245.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#f8fafc">charge</text>
+  <path d="M 857 214 L 857 134" fill="none" stroke="#94a3b8" stroke-width="1.8"/>
+  <polygon points="857.00,134.00 861.20,142.00 852.80,142.00" fill="#94a3b8"/>
+  <rect x="828.40" y="164.00" width="57.20" height="20.00" rx="4" fill="#0f172a" stroke="none"/>
+  <text x="857.00" y="177.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#f8fafc">settle</text>
+</svg>

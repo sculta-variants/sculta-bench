@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="508" height="668" viewBox="0 0 508 668">
+  <rect x="0" y="0" width="508" height="668" fill="#ffffff"/>
+  <rect x="32" y="26" width="444" height="326" rx="10" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5" stroke-dasharray="6,4"/>
+  <text x="46" y="48" font-family="IBM Plex Sans, sans-serif" font-size="12" font-weight="600" fill="#0f172a">On-Die SRAM (fast)</text>
+  <rect x="32" y="412" width="444" height="224" rx="10" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5" stroke-dasharray="6,4"/>
+  <text x="46" y="434" font-family="IBM Plex Sans, sans-serif" font-size="12" font-weight="600" fill="#0f172a">Off-Die Storage (bulk)</text>
+  <rect x="150" y="68" width="220" height="54" rx="6" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="260" y="91.22" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#0f172a">CPU Registers</text>
+  <text x="260" y="107.96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#334155">0.3 ns | 1 KB</text>
+  <rect x="150" y="174" width="220" height="54" rx="6" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="260" y="197.22" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#0f172a">L1 Cache</text>
+  <text x="260" y="213.96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#334155">1 ns | 64 KB</text>
+  <rect x="150" y="280" width="220" height="54" rx="6" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="260" y="303.22" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#0f172a">L2 Cache</text>
+  <text x="260" y="319.96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#334155">4 ns | 1 MB</text>
+  <rect x="150" y="454" width="220" height="54" rx="6" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="260" y="477.22" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#0f172a">Main DRAM</text>
+  <text x="260" y="493.96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#334155">65 ns | 64 GB</text>
+  <rect x="150" y="562" width="220" height="54" rx="6" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="260" y="585.22" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#0f172a">NVMe SSD</text>
+  <text x="260" y="601.96" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#334155">80 us | 4 TB</text>
+  <path d="M 260 122 L 260 174" fill="none" stroke="#334155" stroke-width="1.8"/>
+  <polygon points="260.00,174.00 255.80,166.00 264.20,166.00" fill="#334155"/>
+  <rect x="227.80" y="138.00" width="64.40" height="20.00" rx="4" fill="#ffffff" stroke="none"/>
+  <text x="260.00" y="151.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#0f172a">1 cycle</text>
+  <path d="M 260 228 L 260 280" fill="none" stroke="#334155" stroke-width="1.8"/>
+  <polygon points="260.00,280.00 255.80,272.00 264.20,272.00" fill="#334155"/>
+  <rect x="220.60" y="244.00" width="78.80" height="20.00" rx="4" fill="#ffffff" stroke="none"/>
+  <text x="260.00" y="257.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#0f172a">128 B/cyc</text>
+  <path d="M 260 334 L 260 454" fill="none" stroke="#334155" stroke-width="1.8"/>
+  <polygon points="260.00,454.00 255.80,446.00 264.20,446.00" fill="#334155"/>
+  <rect x="227.80" y="372.00" width="64.40" height="20.00" rx="4" fill="#ffffff" stroke="none"/>
+  <text x="260.00" y="385.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#0f172a">64 GB/s</text>
+  <path d="M 260 508 L 260 562" fill="none" stroke="#334155" stroke-width="1.8"/>
+  <polygon points="260.00,562.00 255.80,554.00 264.20,554.00" fill="#334155"/>
+  <rect x="220.60" y="525.00" width="78.80" height="20.00" rx="4" fill="#ffffff" stroke="none"/>
+  <text x="260.00" y="538.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#0f172a">PCIe Gen5</text>
+</svg>

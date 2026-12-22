@@ -1,0 +1,17 @@
+pack("wire")
+units("px")
+theme("clean-light")
+
+pay = screen("Payment", device="mobile", w=360, h=520) {
+    p_hdr = header("Checkout Payment", level=1)
+    card_name = form_field("Cardholder Name", placeholder="Jordan Lee", required=true, w=296, h=48, focus_order=1) | south_of(p_hdr, gap=24) | align_left(p_hdr)
+    promo = form_field("Promo Code", placeholder="SAVE20", required=false, w=296, h=48, focus_order=2) | south_of(card_name, gap=16) | align_left(card_name)
+    pay_btn = btn("Pay Now", variant="primary", w=296, h=48, focus_order=3) | south_of(promo, gap=28) | align_left(promo)
+}
+
+receipt = screen("Order Receipt", device="mobile", w=360, h=520) | east_of(pay, gap=96) | align_top(pay) {
+    r_hdr = header("Order Confirmed", level=1)
+    track_btn = btn("Track Order", variant="primary", w=296, h=48, focus_order=4) | south_of(r_hdr, gap=36) | align_left(r_hdr)
+}
+
+flow_link(pay_btn.east -> receipt.west, label="authorize")

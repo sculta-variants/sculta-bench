@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="836" height="404" viewBox="0 0 836 404">
+  <rect x="0" y="0" width="836" height="404" fill="#ffffff"/>
+  <rect x="36" y="32" width="186" height="56" rx="6" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="129" y="56.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#0f172a">Reaction Moment</text>
+  <text x="129" y="73.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#334155">Mz = 900 N-m</text>
+  <rect x="316" y="32" width="184" height="56" rx="6" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="408" y="56.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#0f172a">Applied Load</text>
+  <text x="408" y="73.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#334155">F = 450 N</text>
+  <rect x="36" y="174" width="186" height="56" rx="6" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="129" y="198.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#0f172a">Cantilever Wall</text>
+  <text x="129" y="215.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#334155">fixed support</text>
+  <rect x="316" y="174" width="184" height="56" rx="6" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="408" y="198.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#0f172a">Beam Mass</text>
+  <text x="408" y="215.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#334155">m = 12 kg | L = 2 m</text>
+  <rect x="592" y="174" width="176" height="56" rx="6" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="680" y="198.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#0f172a">Friction Force</text>
+  <text x="680" y="215.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#334155">Fx = 95 N</text>
+  <rect x="36" y="316" width="186" height="56" rx="6" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="129" y="340.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#0f172a">Support Reaction</text>
+  <text x="129" y="357.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#334155">Ry = 568 N</text>
+  <rect x="316" y="316" width="184" height="56" rx="6" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="408" y="340.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#0f172a">Gravity Force</text>
+  <text x="408" y="357.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#334155">mg = 118 N</text>
+  <rect x="544" y="320" width="260" height="48" rx="6" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="674" y="347.36" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12.5" font-weight="600" fill="#0f172a">Static Equilibrium: sum F = 0, sum M = 0</text>
+  <path d="M 129 88 L 129 174" fill="none" stroke="#334155" stroke-width="1.8"/>
+  <polygon points="129.00,174.00 124.80,166.00 133.20,166.00" fill="#334155"/>
+  <rect x="106.00" y="121.00" width="46.00" height="20.00" rx="4" fill="#ffffff" stroke="none"/>
+  <text x="129.00" y="134.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#0f172a">Mz</text>
+  <path d="M 129 316 L 129 230" fill="none" stroke="#334155" stroke-width="1.8"/>
+  <polygon points="129.00,230.00 133.20,238.00 124.80,238.00" fill="#334155"/>
+  <rect x="106.00" y="263.00" width="46.00" height="20.00" rx="4" fill="#ffffff" stroke="none"/>
+  <text x="129.00" y="276.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#0f172a">+Ry</text>
+  <path d="M 222 202 L 316 202" fill="none" stroke="#334155" stroke-width="1.8"/>
+  <polygon points="316.00,202.00 308.00,206.20 308.00,197.80" fill="#334155"/>
+  <rect x="244.00" y="192.00" width="50.00" height="20.00" rx="4" fill="#ffffff" stroke="none"/>
+  <text x="269.00" y="205.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#0f172a">fixed</text>
+  <path d="M 408 88 L 408 174" fill="none" stroke="#334155" stroke-width="1.8"/>
+  <polygon points="408.00,174.00 403.80,166.00 412.20,166.00" fill="#334155"/>
+  <rect x="379.40" y="121.00" width="57.20" height="20.00" rx="4" fill="#ffffff" stroke="none"/>
+  <text x="408.00" y="134.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#0f172a">-450 N</text>
+  <path d="M 408 230 L 408 316" fill="none" stroke="#334155" stroke-width="1.8"/>
+  <polygon points="408.00,316.00 403.80,308.00 412.20,308.00" fill="#334155"/>
+  <rect x="385.00" y="263.00" width="46.00" height="20.00" rx="4" fill="#ffffff" stroke="none"/>
+  <text x="408.00" y="276.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#0f172a">-mg</text>
+  <path d="M 592 202 L 500 202" fill="none" stroke="#334155" stroke-width="1.8"/>
+  <polygon points="500.00,202.00 508.00,197.80 508.00,206.20" fill="#334155"/>
+  <rect x="523.00" y="192.00" width="46.00" height="20.00" rx="4" fill="#ffffff" stroke="none"/>
+  <text x="546.00" y="205.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#0f172a">-Fx</text>
+</svg>

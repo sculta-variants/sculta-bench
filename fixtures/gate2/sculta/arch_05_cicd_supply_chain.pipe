@@ -1,0 +1,25 @@
+pack("arch")
+units("px")
+theme("clean-light")
+
+dev = actor("Developer", external=true)
+
+dev_z = zone("Dev Zone", trust="dev") | east_of(dev, gap=68) | align_y(dev) {
+    forge = service("Git Forge", replicas=2, ha=true, spof=false)
+}
+
+build_z = zone("Hardened Build", trust="build") | east_of(dev_z, gap=80) | align_y(dev_z) {
+    runner = service("Build Runner", replicas=4, ha=true, spof=false)
+    signer = service("SBOM Signer", replicas=2, ha=true, spof=false) | east_of(runner, gap=72) | align_y(runner)
+}
+
+prod_z = zone("Production", trust="prod") | east_of(build_z, gap=80) | align_y(build_z) {
+    reg = store("OCI Registry", engine="oci", encrypted=true, replicas=3, ha=true)
+    deploy = service("Deploy Controller", replicas=2, ha=true, spof=false) | south_of(reg, gap=60) | align_x(reg)
+}
+
+flow(dev.east -> forge.west, protocol="ssh", encrypted=true, label="git push")
+flow(forge.east -> runner.west, protocol="https", encrypted=true, label="webhook")
+flow(runner.east -> signer.west, protocol="grpc", encrypted=true, label="attest")
+flow(signer.east -> reg.west, protocol="https", encrypted=true, label="push oci")
+flow(reg.south -> deploy.north, protocol="https", encrypted=true, label="verify")

@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="824" height="314" viewBox="0 0 824 314">
+  <rect x="0" y="0" width="824" height="314" fill="#ffffff"/>
+  <rect x="44" y="54" width="176" height="56" rx="6" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="132" y="78.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#0f172a">Closed</text>
+  <text x="132" y="95.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#334155">idle</text>
+  <rect x="324" y="54" width="176" height="56" rx="6" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="412" y="78.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#0f172a">SynSent</text>
+  <text x="412" y="95.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#334155">await ACK</text>
+  <rect x="604" y="54" width="176" height="56" rx="6" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="692" y="78.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#0f172a">Established</text>
+  <text x="692" y="95.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#334155">data stream</text>
+  <rect x="604" y="214" width="176" height="56" rx="6" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="692" y="238.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#0f172a">Closing</text>
+  <text x="692" y="255.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#334155">drain TX</text>
+  <rect x="324" y="214" width="176" height="56" rx="6" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="412" y="238.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#0f172a">TimeWait</text>
+  <text x="412" y="255.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#334155">2x MSL</text>
+  <rect x="24" y="214" width="256" height="56" rx="6" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="152" y="245.92" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12.5" font-weight="600" fill="#0f172a">Retry Policy: max 5, exp backoff</text>
+  <path d="M 220 82 L 324 82" fill="none" stroke="#334155" stroke-width="1.8"/>
+  <polygon points="324.00,82.00 316.00,86.20 316.00,77.80" fill="#334155"/>
+  <rect x="249.00" y="72.00" width="46.00" height="20.00" rx="4" fill="#ffffff" stroke="none"/>
+  <text x="272.00" y="85.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#0f172a">SYN</text>
+  <path d="M 500 82 L 604 82" fill="none" stroke="#334155" stroke-width="1.8"/>
+  <polygon points="604.00,82.00 596.00,86.20 596.00,77.80" fill="#334155"/>
+  <rect x="519.80" y="72.00" width="64.40" height="20.00" rx="4" fill="#ffffff" stroke="none"/>
+  <text x="552.00" y="85.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#0f172a">SYN-ACK</text>
+  <path d="M 692 110 L 692 214" fill="none" stroke="#334155" stroke-width="1.8"/>
+  <polygon points="692.00,214.00 687.80,206.00 696.20,206.00" fill="#334155"/>
+  <rect x="669.00" y="152.00" width="46.00" height="20.00" rx="4" fill="#ffffff" stroke="none"/>
+  <text x="692.00" y="165.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#0f172a">FIN</text>
+  <path d="M 604 242 L 500 242" fill="none" stroke="#334155" stroke-width="1.8"/>
+  <polygon points="500.00,242.00 508.00,237.80 508.00,246.20" fill="#334155"/>
+  <rect x="519.80" y="232.00" width="64.40" height="20.00" rx="4" fill="#ffffff" stroke="none"/>
+  <text x="552.00" y="245.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#0f172a">FIN-ACK</text>
+  <path d="M 412 214 L 412 160 L 132 160 L 132 110" fill="none" stroke="#334155" stroke-width="1.8"/>
+  <polygon points="132.00,110.00 136.20,118.00 127.80,118.00" fill="#334155"/>
+  <rect x="239.80" y="150.00" width="64.40" height="20.00" rx="4" fill="#ffffff" stroke="none"/>
+  <text x="272.00" y="163.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#0f172a">Timeout</text>
+</svg>

@@ -1,0 +1,18 @@
+pack("plan")
+units("m")
+theme("clean-light")
+
+prom = corridor("Entry Promenade", w=1.8, h=6.0, min_width=1.2)
+stage = room("Demo Stage", w=4.8, h=3.4, min_area=13.0, target_area=16.3) | east_of(prom, flush=true) | align_top(prom) {
+    kiosk = fixture("Demo Kiosk", x=2.4, y=0.6, w=1.8, h=0.9)
+}
+lounge = room("Meeting Lounge", w=4.8, h=2.6, min_area=10.0, target_area=12.5) | south_of(stage, flush=true) | align_left(stage)
+closet = room("AV Closet", w=2.6, h=3.2, min_area=6.0, target_area=8.3) | west_of(prom, flush=true) | align_top(prom)
+
+door(on=prom, side="south", at=0.35, width=1.10, swing="out", egress=true)
+door(between=[prom, stage], side="east", at=1.2, width=1.00, swing="in", egress=false)
+door(between=[prom, lounge], side="east", at=0.8, width=0.95, swing="in", egress=false)
+door(between=[prom, closet], side="west", at=1.0, width=0.90, swing="in", egress=false)
+window(on=stage, side="north", at=1.5, width=2.0)
+dim(stage.north_wall, label="4.80 m", offset=-0.4)
+dim(closet.north_wall, label="2.60 m", offset=-0.4)

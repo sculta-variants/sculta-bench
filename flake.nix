@@ -11,25 +11,34 @@
       forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f system nixpkgs.legacyPackages.${system});
     in
     {
-      devShells = forAllSystems (system: pkgs: {
-        default = pkgs.mkShell {
-          name = "sculta-bench-dev";
+      devShells = forAllSystems (system: pkgs:
+        let
+          pythonEnv = pkgs.python313.withPackages (ps: [ ps.ezdxf ]);
+        in
+        {
+          default = pkgs.mkShell {
+            name = "sculta-bench-dev";
 
-          packages = with pkgs; [
-            python313
-            uv
-            poppler-utils
-            hyperfine
-            jq
-            git
-            ripgrep
-          ];
+            packages = with pkgs; [
+              pythonEnv
+              uv
+              poppler-utils
+              hyperfine
+              jq
+              git
+              ripgrep
 
-          shellHook = ''
-            export UV_PYTHON="${pkgs.python313}/bin/python3"
-            export UV_PYTHON_DOWNLOADS=never
-          '';
-        };
-      });
+              # Gate 2 external oracle & baseline tools
+              resvg
+              d2
+              graphviz
+            ];
+
+            shellHook = ''
+              export UV_PYTHON="${pythonEnv}/bin/python3"
+              export UV_PYTHON_DOWNLOADS=never
+            '';
+          };
+        });
     };
 }

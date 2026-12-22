@@ -1,0 +1,32 @@
+digraph signal_dsp {
+  rankdir=LR;
+  bgcolor="#0f172a";
+  graph [fontname="IBM Plex Sans", fontsize=12, pad="0.35", nodesep="0.6", ranksep="0.8", labeljust="l", fontcolor="#f8fafc"];
+  node [shape=box, style="rounded,filled", fontname="IBM Plex Sans", fontsize=11, fillcolor="#1e293b", color="#64748b", fontcolor="#f8fafc", margin="0.22,0.12"];
+  edge [fontname="IBM Plex Sans", fontsize=10, color="#94a3b8", fontcolor="#f8fafc"];
+  subgraph cluster_analog {
+    label="Analog Front-End";
+    labelloc="t";
+    style="rounded,filled";
+    fillcolor="#172234";
+    color="#64748b";
+    fontcolor="#f8fafc";
+    aaf [label="Anti-Alias Filter (20 kHz)"];
+    adc [label="16-bit ADC (96 kS/s)"];
+  }
+  subgraph cluster_digital {
+    label="Digital Core";
+    labelloc="t";
+    style="rounded,filled";
+    fillcolor="#172234";
+    color="#64748b";
+    fontcolor="#f8fafc";
+    dec [label="FIR Decimator (24 kS/s)"];
+    fft [label="FFT Analyzer (1024-pt)"];
+    buf [label="Ring Buffer (64 KB)"];
+  }
+  aaf -> adc [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>V_in</TD></TR></TABLE>>];
+  adc -> dec [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>96 kS/s</TD></TR></TABLE>>];
+  dec -> fft [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>24 kS/s</TD></TR></TABLE>>];
+  fft -> buf [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>bins</TD></TR></TABLE>>];
+}

@@ -1,0 +1,29 @@
+vars: {
+  d2-config: {
+    theme-id: 0
+  }
+}
+direction: down
+
+closed: Closed (idle)
+syn_sent: SynSent (await ACK)
+established: Established (data stream)
+closing: Closing (drain TX)
+time_wait: TimeWait (2x MSL)
+note: Retry Policy: max 5, exp backoff
+
+closed -> syn_sent: SYN {
+  style.fill: "#ffffff"
+}
+syn_sent -> established: SYN-ACK {
+  style.fill: "#ffffff"
+}
+established -> closing: FIN {
+  style.fill: "#ffffff"
+}
+closing -> time_wait: FIN-ACK {
+  style.fill: "#ffffff"
+}
+time_wait -> closed: Timeout {
+  style.fill: "#ffffff"
+}

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="460" viewBox="0 0 1120 460">
+  <rect x="0" y="0" width="1120" height="460" fill="#ffffff"/>
+  <rect x="28" y="28" width="640" height="404" rx="12" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/>
+  <text x="48" y="58" font-family="IBM Plex Sans, sans-serif" font-size="14" font-weight="600" fill="#0f172a">Workspace Settings</text>
+  <rect x="50" y="74" width="148" height="220" rx="6" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="124" y="168.6" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#0f172a">Profile / Security</text>
+  <text x="124" y="236.8" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#334155">Billing</text>
+  <rect x="224" y="74" width="412" height="52" rx="6" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="236" y="94" font-family="IBM Plex Sans, sans-serif" font-size="11" font-weight="600" fill="#0f172a">API Key</text>
+  <text x="236" y="112" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#334155">sk_live_****</text>
+  <rect x="224" y="148" width="412" height="52" rx="6" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="236" y="168" font-family="IBM Plex Sans, sans-serif" font-size="11" font-weight="600" fill="#0f172a">Webhook URL</text>
+  <text x="236" y="186" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#334155">https://hooks.acme.io</text>
+  <rect x="224" y="236" width="186" height="50" rx="6" fill="#1d4ed8" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="317" y="265.5" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12.5" font-weight="600" fill="#ffffff">Save Changes</text>
+  <rect x="434" y="236" width="186" height="50" rx="6" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="527" y="265.5" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12.5" font-weight="600" fill="#0f172a">Rotate Key</text>
+  <rect x="770" y="28" width="322" height="300" rx="12" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/>
+  <text x="790" y="58" font-family="IBM Plex Sans, sans-serif" font-size="14" font-weight="600" fill="#0f172a">Confirm Rotation</text>
+  <rect x="804" y="116" width="240" height="50" rx="6" fill="#1d4ed8" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="924" y="145.5" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12.5" font-weight="600" fill="#ffffff">Confirm Rotate</text>
+  <path d="M 668 210 L 770 210" fill="none" stroke="#334155" stroke-width="1.8"/>
+  <polygon points="770.00,210.00 762.00,214.20 762.00,205.80" fill="#334155"/>
+  <rect x="690.40" y="200.00" width="57.20" height="20.00" rx="4" fill="#ffffff" stroke="none"/>
+  <text x="719.00" y="213.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#0f172a">rotate</text>
+</svg>

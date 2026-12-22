@@ -1,0 +1,34 @@
+vars: {
+  d2-config: {
+    theme-id: 201
+  }
+}
+direction: right
+
+console: Incident Console {
+  nav: Metrics | Logs | Traces {
+    width: 240
+    height: 48
+  }
+  promql: PromQL Query {
+    width: 260
+    height: 48
+  }
+  run_btn: Run Query {
+    width: 180
+    height: 48
+  }
+  ack_btn: Acknowledge {
+    width: 180
+    height: 48
+  }
+}
+
+detail: Alert Detail {
+  esc_btn: Escalate On-Call {
+    width: 220
+    height: 48
+  }
+}
+
+console.ack_btn -> detail: inspect

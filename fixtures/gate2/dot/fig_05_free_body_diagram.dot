@@ -1,0 +1,24 @@
+digraph free_body {
+  rankdir=TB;
+  bgcolor="#ffffff";
+  graph [fontname="IBM Plex Sans", fontsize=12, pad="0.35", nodesep="0.8", ranksep="0.85", labeljust="l", fontcolor="#0f172a"];
+  node [shape=box, style="rounded,filled", fontname="IBM Plex Sans", fontsize=11, fillcolor="#f8fafc", color="#64748b", fontcolor="#0f172a", margin="0.22,0.12"];
+  edge [fontname="IBM Plex Sans", fontsize=10, color="#334155", fontcolor="#0f172a"];
+  moment [label="Reaction Moment (Mz = 900 N-m)"];
+  load [label="Applied Load (450 N)"];
+  wall [label="Cantilever Wall (fixed support)"];
+  beam [label="Beam Mass (12 kg | L = 2 m)"];
+  friction [label="Friction Force (95 N)"];
+  reaction [label="Support Reaction (Ry = 568 N)"];
+  gravity [label="Gravity Force (118 N)"];
+  note [shape=box, style="filled", fillcolor="#eff6ff", color="#2563eb", label="Static Equilibrium: sum F = 0, sum M = 0"];
+  { rank=same; moment; load; }
+  { rank=same; wall; beam; friction; }
+  { rank=same; reaction; gravity; note; }
+  moment -> wall [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>Mz</TD></TR></TABLE>>];
+  wall -> reaction [dir=back, label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>+Ry</TD></TR></TABLE>>];
+  wall -> beam [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>fixed</TD></TR></TABLE>>];
+  load -> beam [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>-450 N</TD></TR></TABLE>>];
+  beam -> gravity [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>-mg</TD></TR></TABLE>>];
+  beam -> friction [dir=back, label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>-Fx</TD></TR></TABLE>>];
+}

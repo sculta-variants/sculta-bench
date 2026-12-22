@@ -1,0 +1,19 @@
+vars: {
+  d2-config: {
+    theme-id: 201
+  }
+}
+direction: right
+
+embed: "Token Embedding [B, T, d_model]"
+ln1: LayerNorm 1 (RMSNorm)
+attn: Multi-Head Attention (causal mask)
+mlp: Feed-Forward MLP (SwiGLU 4x)
+ln2: LayerNorm 2 (final norm)
+logits: "Output Logits [B, T, vocab]"
+
+embed -> ln1: tokens
+ln1 -> attn: QKV
+attn -> mlp: resid + attn
+mlp -> ln2: resid + mlp
+ln2 -> logits: LM head

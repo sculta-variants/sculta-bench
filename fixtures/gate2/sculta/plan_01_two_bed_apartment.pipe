@@ -1,0 +1,23 @@
+pack("plan")
+units("m")
+theme("blueprint")
+
+hall = corridor("Entry Hallway", w=1.6, h=6.4, min_width=1.0)
+living = room("Living Room", w=4.4, h=3.4, min_area=12.0, target_area=15.0) | east_of(hall, flush=true) | align_top(hall) {
+    sofa = fixture("Sofa", x=2.2, y=0.6, w=1.8, h=0.8)
+}
+bath = room("Bathroom", w=2.2, h=3.0, min_area=5.0, target_area=6.6) | south_of(living, flush=true) | align_left(living)
+bed2 = room("Second Bedroom", w=2.2, h=3.0, min_area=5.5, target_area=6.6) | east_of(bath, flush=true) | align_top(bath)
+bed1 = room("Primary Bedroom", w=3.8, h=3.6, min_area=11.0, target_area=13.7) | west_of(hall, flush=true) | align_top(hall) {
+    bed = fixture("Queen Bed", x=0.4, y=0.6, w=1.6, h=1.8)
+}
+
+door(on=hall, side="south", at=0.3, width=0.95, swing="out", egress=true)
+door(between=[hall, living], side="east", at=1.2, width=0.90, swing="in", egress=false)
+door(between=[hall, bath], side="east", at=1.0, width=0.85, swing="in", egress=false)
+door(between=[living, bed2], side="south", at=0.7, width=0.85, swing="out", egress=false)
+door(between=[hall, bed1], side="west", at=1.4, width=0.90, swing="in", egress=false)
+window(on=living, side="north", at=1.2, width=1.8)
+window(on=bed1, side="north", at=1.0, width=1.6)
+dim(living.north_wall, label="4.40 m", offset=-0.4)
+dim(bed1.north_wall, label="3.80 m", offset=-0.4)

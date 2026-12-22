@@ -1,0 +1,18 @@
+pack("wire")
+units("px")
+theme("clean-light")
+
+setup = modal("Workspace Setup", dismissible=true, w=440, h=420) {
+    hdr = header("Set Up Workspace", level=1)
+    ws_name = form_field("Workspace Name", placeholder="acme-eng", required=true, w=360, h=48, focus_order=1) | south_of(hdr, gap=24) | align_left(hdr)
+    email = form_field("Work Email", placeholder="alex@acme.io", required=true, w=360, h=48, focus_order=2) | south_of(ws_name, gap=16) | align_left(ws_name)
+    create_btn = btn("Create Workspace", variant="primary", w=180, h=48, focus_order=3) | south_of(email, gap=24) | align_left(email)
+    skip_btn = btn("Skip Setup", variant="secondary", w=156, h=48, focus_order=4) | east_of(create_btn, gap=24) | align_y(create_btn)
+}
+
+welcome = screen("Welcome Checklist", device="desktop", w=460, h=420) | east_of(setup, gap=96) | align_top(setup) {
+    w_hdr = header("Workspace Ready", level=1)
+    start_btn = btn("Open Console", variant="primary", w=220, h=48, focus_order=5) | south_of(w_hdr, gap=28) | align_left(w_hdr)
+}
+
+flow_link(create_btn.east -> welcome.west, label="provision")

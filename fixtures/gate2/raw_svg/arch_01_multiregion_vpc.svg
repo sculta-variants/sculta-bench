@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1210" height="374" viewBox="0 0 1210 374">
+  <rect x="0" y="0" width="1210" height="374" fill="#ffffff"/>
+  <rect x="234" y="48" width="204" height="124" rx="10" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5" stroke-dasharray="6,4"/>
+  <text x="248" y="70" font-family="IBM Plex Sans, sans-serif" font-size="12" font-weight="600" fill="#0f172a">Edge DNS (dmz)</text>
+  <rect x="504" y="28" width="678" height="132" rx="10" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5" stroke-dasharray="6,4"/>
+  <text x="518" y="50" font-family="IBM Plex Sans, sans-serif" font-size="12" font-weight="600" fill="#0f172a">Primary Region VPC (private)</text>
+  <rect x="504" y="212" width="678" height="132" rx="10" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5" stroke-dasharray="6,4"/>
+  <text x="518" y="234" font-family="IBM Plex Sans, sans-serif" font-size="12" font-weight="600" fill="#0f172a">Standby Region VPC (private-dr)</text>
+  <rect x="24" y="96" width="146" height="56" rx="6" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="97" y="120.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#0f172a">External Client</text>
+  <text x="97" y="137.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#334155">external</text>
+  <rect x="254" y="96" width="164" height="56" rx="6" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="336" y="120.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#0f172a">Geo Failover DNS</text>
+  <text x="336" y="137.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#334155">HA x2</text>
+  <rect x="526" y="76" width="154" height="56" rx="6" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="603" y="100.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#0f172a">API Gateway</text>
+  <text x="603" y="117.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#334155">HA x3</text>
+  <rect x="758" y="76" width="154" height="56" rx="6" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="835" y="100.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#0f172a">Order Service</text>
+  <text x="835" y="117.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#334155">HA x3</text>
+  <rect x="990" y="76" width="168" height="56" rx="6" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="1074" y="100.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#0f172a">Primary Postgres</text>
+  <text x="1074" y="117.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#334155">pg17 enc</text>
+  <rect x="526" y="260" width="154" height="56" rx="6" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="603" y="284.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#0f172a">Standby API</text>
+  <text x="603" y="301.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#334155">HA x2</text>
+  <rect x="990" y="260" width="168" height="56" rx="6" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="1074" y="284.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#0f172a">Replica Postgres</text>
+  <text x="1074" y="301.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#334155">pg17 enc</text>
+  <path d="M 170 124 L 254 124" fill="none" stroke="#334155" stroke-width="1.8"/>
+  <polygon points="254.00,124.00 246.00,128.20 246.00,119.80" fill="#334155"/>
+  <rect x="179.80" y="114.00" width="64.40" height="20.00" rx="4" fill="#ffffff" stroke="none"/>
+  <text x="212.00" y="127.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#0f172a">TLS 1.3</text>
+  <path d="M 418 124 L 468 124 L 468 104 L 526 104" fill="none" stroke="#334155" stroke-width="1.8"/>
+  <polygon points="526.00,104.00 518.00,108.20 518.00,99.80" fill="#334155"/>
+  <rect x="439.40" y="94.00" width="57.20" height="20.00" rx="4" fill="#ffffff" stroke="none"/>
+  <text x="468.00" y="107.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#0f172a">active</text>
+  <path d="M 336 152 L 336 288 L 526 288" fill="none" stroke="#334155" stroke-width="1.8"/>
+  <polygon points="526.00,288.00 518.00,292.20 518.00,283.80" fill="#334155"/>
+  <rect x="390.20" y="278.00" width="71.60" height="20.00" rx="4" fill="#ffffff" stroke="none"/>
+  <text x="426.00" y="291.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#0f172a">failover</text>
+  <path d="M 680 104 L 758 104" fill="none" stroke="#334155" stroke-width="1.8"/>
+  <polygon points="758.00,104.00 750.00,108.20 750.00,99.80" fill="#334155"/>
+  <rect x="696.00" y="94.00" width="46.00" height="20.00" rx="4" fill="#ffffff" stroke="none"/>
+  <text x="719.00" y="107.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#0f172a">mTLS</text>
+  <path d="M 912 104 L 990 104" fill="none" stroke="#334155" stroke-width="1.8"/>
+  <polygon points="990.00,104.00 982.00,108.20 982.00,99.80" fill="#334155"/>
+  <rect x="926.00" y="94.00" width="50.00" height="20.00" rx="4" fill="#ffffff" stroke="none"/>
+  <text x="951.00" y="107.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#0f172a">write</text>
+  <path d="M 1074 132 L 1074 260" fill="none" stroke="#334155" stroke-width="1.8"/>
+  <polygon points="1074.00,260.00 1069.80,252.00 1078.20,252.00" fill="#334155"/>
+  <rect x="1038.20" y="176.00" width="71.60" height="20.00" rx="4" fill="#ffffff" stroke="none"/>
+  <text x="1074.00" y="189.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#0f172a">WAL sync</text>
+  <path d="M 680 288 L 990 288" fill="none" stroke="#334155" stroke-width="1.8"/>
+  <polygon points="990.00,288.00 982.00,292.20 982.00,283.80" fill="#334155"/>
+  <rect x="812.00" y="278.00" width="46.00" height="20.00" rx="4" fill="#ffffff" stroke="none"/>
+  <text x="835.00" y="291.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#0f172a">read</text>
+</svg>

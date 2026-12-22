@@ -1,0 +1,19 @@
+pack("figure")
+units("px")
+theme("clean-light")
+
+on_die = zone("On-Die SRAM", sublabel="sub-nanosecond") {
+    regs = node("CPU Registers", sublabel="0.3 ns | 1 KB")
+    l1 = box("L1 Cache", sublabel="1 ns | 64 KB") | south_of(regs, gap=52) | align_x(regs)
+    l2 = box("L2 Cache", sublabel="4 ns | 1 MB") | south_of(l1, gap=52) | align_x(l1)
+}
+
+off_die = zone("Off-Die Storage", sublabel="high capacity") | south_of(on_die, gap=68) | align_x(on_die) {
+    dram = box("Main DRAM", sublabel="65 ns | 64 GB")
+    nvme = box("NVMe SSD", sublabel="80 us | 4 TB") | south_of(dram, gap=56) | align_x(dram)
+}
+
+arrow(regs.south -> l1.north, role="flow", label="1 cycle")
+arrow(l1.south -> l2.north, role="flow", label="128 B/cyc")
+route(l2.south -> dram.north, role="flow", label="64 GB/s")
+arrow(dram.south -> nvme.north, role="flow", label="PCIe Gen5")

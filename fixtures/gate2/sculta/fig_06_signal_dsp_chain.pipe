@@ -1,0 +1,19 @@
+pack("figure")
+units("px")
+theme("clean-dark")
+
+analog = zone("Analog Front-End", sublabel="low-noise") {
+    aaf = box("Anti-Alias Filter", sublabel="fc = 20 kHz")
+    adc = node("16-bit ADC", sublabel="96 kS/s") | east_of(aaf, gap=76) | align_y(aaf)
+}
+
+digital = zone("Digital Core", sublabel="fixed-point") | east_of(analog, gap=84) | align_y(analog) {
+    dec = box("FIR Decimator", sublabel="4x / 24 kS/s")
+    fft = box("FFT Analyzer", sublabel="1024-pt Hann") | east_of(dec, gap=76) | align_y(dec)
+    buf = node("Ring Buffer", sublabel="DMA 64 KB") | east_of(fft, gap=76) | align_y(fft)
+}
+
+arrow(aaf.east -> adc.west, role="flow", label="V_in")
+route(adc.east -> dec.west, role="flow", label="96 kS/s")
+arrow(dec.east -> fft.west, role="flow", label="24 kS/s")
+arrow(fft.east -> buf.west, role="flow", label="bins")

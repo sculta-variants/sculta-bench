@@ -1,0 +1,34 @@
+digraph multi_tenant_saas {
+  rankdir=LR;
+  bgcolor="#0f172a";
+  graph [fontname="IBM Plex Sans", fontsize=12, pad="0.35", nodesep="0.75", ranksep="0.9", labeljust="l", fontcolor="#f8fafc"];
+  node [shape=box, style="rounded,filled", fontname="IBM Plex Sans", fontsize=11, fillcolor="#1e293b", color="#64748b", fontcolor="#f8fafc", margin="0.22,0.12"];
+  edge [fontname="IBM Plex Sans", fontsize=10, color="#94a3b8", fontcolor="#f8fafc"];
+  admin [label="Tenant Admin"];
+  subgraph cluster_cp {
+    label="Control Plane";
+    labelloc="t";
+    style="rounded,filled";
+    fillcolor="#172234";
+    color="#64748b";
+    fontcolor="#f8fafc";
+    router [label="Edge Router (HA x3)"];
+    t_api [label="Tenant API (HA x3)"];
+    billing [label="Billing Worker (HA x2)"];
+  }
+  subgraph cluster_dp {
+    label="Data Plane";
+    labelloc="t";
+    style="rounded,filled";
+    fillcolor="#172234";
+    color="#64748b";
+    fontcolor="#f8fafc";
+    shard [label="Shard Router (HA x3)"];
+    t_store [label="Tenant Store (pg17)"];
+  }
+  admin -> router [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>HTTPS</TD></TR></TABLE>>];
+  router -> t_api [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>authz</TD></TR></TABLE>>];
+  t_api -> billing [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>meter</TD></TR></TABLE>>];
+  t_api -> shard [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>dispatch</TD></TR></TABLE>>];
+  shard -> t_store [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD>tenant sql</TD></TR></TABLE>>];
+}

@@ -1,0 +1,41 @@
+vars: {
+  d2-config: {
+    theme-id: 0
+  }
+}
+direction: right
+
+dev: Developer
+
+dev_z: Dev Zone {
+  label.near: outside-bottom-left
+  forge: Git Forge (HA x2)
+}
+
+build_z: Hardened Build {
+  label.near: outside-bottom-left
+  runner: Build Runner (HA x4)
+  signer: SBOM Signer (HA x2)
+  runner -> signer: attest {
+    style.fill: "#ffffff"
+  }
+}
+
+prod_z: Production {
+  label.near: outside-bottom-left
+  reg: OCI Registry (HA x3)
+  deploy: Deploy Controller (HA x2)
+  reg -> deploy: verify {
+    style.fill: "#ffffff"
+  }
+}
+
+dev -> dev_z.forge: git push {
+  style.fill: "#ffffff"
+}
+dev_z.forge -> build_z.runner: webhook {
+  style.fill: "#ffffff"
+}
+build_z.signer -> prod_z.reg: push oci {
+  style.fill: "#ffffff"
+}

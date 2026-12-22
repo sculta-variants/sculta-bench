@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="848" height="756" viewBox="0 0 848 756">
+  <rect x="0" y="0" width="848" height="756" fill="#0d2d53"/>
+  <rect x="36" y="128" width="256" height="288" fill="#133a68" stroke="#e0f2fe" stroke-width="4"/>
+  <rect x="292" y="128" width="144" height="528" fill="#133a68" stroke="#e0f2fe" stroke-width="4"/>
+  <rect x="436" y="128" width="368" height="288" fill="#133a68" stroke="#e0f2fe" stroke-width="4"/>
+  <rect x="436" y="416" width="368" height="240" fill="#133a68" stroke="#e0f2fe" stroke-width="4"/>
+  <rect x="324" y="124" width="80" height="8" fill="#133a68" stroke="none"/>
+  <line x1="324" y1="128" x2="324" y2="48" stroke="#7dd3fc" stroke-width="2"/>
+  <path d="M 324 48 A 80 80 0 0 1 404 128" fill="none" stroke="#7dd3fc" stroke-width="1.2" stroke-dasharray="4,3"/>
+  <rect x="324" y="652" width="80" height="8" fill="#133a68" stroke="none"/>
+  <line x1="324" y1="656" x2="324" y2="736" stroke="#7dd3fc" stroke-width="2"/>
+  <path d="M 324 736 A 80 80 0 0 0 404 656" fill="none" stroke="#7dd3fc" stroke-width="1.2" stroke-dasharray="4,3"/>
+  <rect x="432" y="224" width="8" height="80" fill="#133a68" stroke="none"/>
+  <line x1="436" y1="224" x2="516" y2="224" stroke="#7dd3fc" stroke-width="2"/>
+  <path d="M 516 224 A 80 80 0 0 1 436 304" fill="none" stroke="#7dd3fc" stroke-width="1.2" stroke-dasharray="4,3"/>
+  <rect x="432" y="496" width="8" height="76" fill="#133a68" stroke="none"/>
+  <line x1="436" y1="496" x2="512" y2="496" stroke="#7dd3fc" stroke-width="2"/>
+  <path d="M 512 496 A 76 76 0 0 1 436 572" fill="none" stroke="#7dd3fc" stroke-width="1.2" stroke-dasharray="4,3"/>
+  <rect x="288" y="224" width="8" height="76" fill="#133a68" stroke="none"/>
+  <line x1="292" y1="224" x2="216" y2="224" stroke="#7dd3fc" stroke-width="2"/>
+  <path d="M 216 224 A 76 76 0 0 0 292 300" fill="none" stroke="#7dd3fc" stroke-width="1.2" stroke-dasharray="4,3"/>
+  <rect x="548" y="125" width="144" height="6" fill="#7dd3fc" stroke="#e0f2fe" stroke-width="1"/>
+  <rect x="548" y="653" width="144" height="6" fill="#7dd3fc" stroke="#e0f2fe" stroke-width="1"/>
+  <rect x="612" y="176" width="144" height="80" rx="3" fill="#1d4e89" stroke="#93c5fd" stroke-width="1.5"/>
+  <text x="684" y="220" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#f1f5f9">CNC Mill</text>
+  <rect x="612" y="540" width="144" height="64" rx="3" fill="#1d4e89" stroke="#93c5fd" stroke-width="1.5"/>
+  <text x="684" y="576" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#f1f5f9">ESD Bench</text>
+  <text x="164" y="276" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" font-weight="600" fill="#f1f5f9">Tool Storage</text>
+  <text x="364" y="396" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" font-weight="600" fill="#f1f5f9">Egress Corridor</text>
+  <text x="620" y="392" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" font-weight="600" fill="#f1f5f9">CNC Bay</text>
+  <text x="620" y="444" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" font-weight="600" fill="#f1f5f9">Electronics Bench</text>
+  <line x1="36" y1="42" x2="292" y2="42" stroke="#bae6fd" stroke-width="1.2"/>
+  <line x1="36" y1="36" x2="36" y2="48" stroke="#bae6fd" stroke-width="1.2"/>
+  <line x1="292" y1="36" x2="292" y2="48" stroke="#bae6fd" stroke-width="1.2"/>
+  <rect x="136.4" y="32.0" width="55.2" height="20" rx="3" fill="#0d2d53"/>
+  <text x="164.0" y="46.0" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#f1f5f9">3.20 m</text>
+  <line x1="436" y1="42" x2="804" y2="42" stroke="#bae6fd" stroke-width="1.2"/>
+  <line x1="436" y1="36" x2="436" y2="48" stroke="#bae6fd" stroke-width="1.2"/>
+  <line x1="804" y1="36" x2="804" y2="48" stroke="#bae6fd" stroke-width="1.2"/>
+  <rect x="592.4" y="32.0" width="55.2" height="20" rx="3" fill="#0d2d53"/>
+  <text x="620.0" y="46.0" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#f1f5f9">4.60 m</text>
+</svg>

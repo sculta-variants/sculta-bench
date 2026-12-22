@@ -1,0 +1,21 @@
+pack("figure")
+units("px")
+theme("blueprint")
+
+illum = zone("Illumination Stage", sublabel="532 nm CW") {
+    laser = node("Laser Source", sublabel="532 nm / 50 mW")
+    coll = box("Beam Collimator", sublabel="f = 50 mm") | east_of(laser, gap=76) | align_y(laser)
+    lens = box("Focusing Lens", sublabel="NA 0.45") | east_of(coll, gap=76) | align_y(coll)
+}
+
+detect = zone("Detection Stage", sublabel="confocal") | east_of(illum, gap=84) | align_y(illum) {
+    dichroic = box("Dichroic Mirror", sublabel="550 nm LP")
+    cmos = node("CMOS Detector", sublabel="16-bit 4K") | east_of(dichroic, gap=76) | align_y(dichroic)
+}
+
+callout("Beam waist: 1.2 um at sample") | south_of(detect, gap=36) | align_left(detect)
+
+arrow(laser.east -> coll.west, role="flow", label="532 nm")
+arrow(coll.east -> lens.west, role="flow", label="collimated")
+route(lens.east -> dichroic.west, role="flow", label="focused")
+arrow(dichroic.east -> cmos.west, role="flow", label="emission")

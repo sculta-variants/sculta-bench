@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="460" viewBox="0 0 1120 460">
+  <rect x="0" y="0" width="1120" height="460" fill="#0f172a"/>
+  <rect x="28" y="28" width="580" height="404" rx="12" fill="#172234" stroke="#64748b" stroke-width="2"/>
+  <text x="48" y="58" font-family="IBM Plex Sans, sans-serif" font-size="14" font-weight="600" fill="#f8fafc">Incident Console</text>
+  <rect x="56" y="70" width="524" height="48" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+  <text x="318" y="97.36" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12.5" font-weight="600" fill="#f8fafc">Metrics  |  Logs  |  Traces</text>
+  <rect x="56" y="144" width="524" height="52" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+  <text x="68" y="164" font-family="IBM Plex Sans, sans-serif" font-size="11" font-weight="600" fill="#f8fafc">PromQL Query</text>
+  <text x="68" y="182" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#cbd5e1">rate(http_5xx[5m])</text>
+  <rect x="56" y="232" width="186" height="50" rx="6" fill="#2563eb" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="149" y="261.5" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12.5" font-weight="600" fill="#ffffff">Run Query</text>
+  <rect x="266" y="232" width="186" height="50" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+  <text x="359" y="261.5" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12.5" font-weight="600" fill="#f8fafc">Acknowledge</text>
+  <rect x="712" y="28" width="380" height="404" rx="12" fill="#172234" stroke="#64748b" stroke-width="2"/>
+  <text x="732" y="58" font-family="IBM Plex Sans, sans-serif" font-size="14" font-weight="600" fill="#f8fafc">Alert Detail</text>
+  <rect x="748" y="126" width="240" height="50" rx="6" fill="#2563eb" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="868" y="155.5" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12.5" font-weight="600" fill="#ffffff">Escalate On-Call</text>
+  <path d="M 608 224 L 712 224" fill="none" stroke="#94a3b8" stroke-width="1.8"/>
+  <polygon points="712.00,224.00 704.00,228.20 704.00,219.80" fill="#94a3b8"/>
+  <rect x="627.80" y="214.00" width="64.40" height="20.00" rx="4" fill="#0f172a" stroke="none"/>
+  <text x="660.00" y="227.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#f8fafc">inspect</text>
+</svg>

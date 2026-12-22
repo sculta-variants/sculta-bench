@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210">
+  <rect x="0" y="0" width="297" height="210" fill="#0d2d53"/>
+  <path d="M 70.000 150.000 A 4 4 0 0 0 74.000 154.000 L 186.000 154.000 A 4 4 0 0 0 190.000 150.000 L 190.000 116.000 A 4 4 0 0 0 186.000 112.000 L 118.000 112.000 A 4 4 0 0 1 114.000 108.000 L 114.000 74.000 A 4 4 0 0 0 110.000 70.000 L 74.000 70.000 A 4 4 0 0 0 70.000 74.000 Z" fill="#133a68" stroke="#e0f2fe" stroke-width="0.65"/>
+  <line x1="184.44" y1="153.40" x2="189.40" y2="148.44" stroke="#7dd3fc" stroke-width="0.24" opacity="0.72"/>
+  <line x1="174.54" y1="153.40" x2="189.40" y2="138.54" stroke="#7dd3fc" stroke-width="0.24" opacity="0.72"/>
+  <line x1="164.65" y1="153.40" x2="189.40" y2="128.65" stroke="#7dd3fc" stroke-width="0.24" opacity="0.72"/>
+  <line x1="154.75" y1="153.40" x2="168.68" y2="139.47" stroke="#7dd3fc" stroke-width="0.24" opacity="0.72"/>
+  <line x1="176.47" y1="131.68" x2="189.40" y2="118.75" stroke="#7dd3fc" stroke-width="0.24" opacity="0.72"/>
+  <line x1="144.85" y1="153.40" x2="163.61" y2="134.64" stroke="#7dd3fc" stroke-width="0.24" opacity="0.72"/>
+  <line x1="171.64" y1="126.61" x2="185.65" y2="112.60" stroke="#7dd3fc" stroke-width="0.24" opacity="0.72"/>
+  <line x1="134.95" y1="153.40" x2="175.75" y2="112.60" stroke="#7dd3fc" stroke-width="0.24" opacity="0.72"/>
+  <line x1="125.05" y1="153.40" x2="165.85" y2="112.60" stroke="#7dd3fc" stroke-width="0.24" opacity="0.72"/>
+  <line x1="115.15" y1="153.40" x2="155.95" y2="112.60" stroke="#7dd3fc" stroke-width="0.24" opacity="0.72"/>
+  <line x1="105.25" y1="153.40" x2="146.05" y2="112.60" stroke="#7dd3fc" stroke-width="0.24" opacity="0.72"/>
+  <line x1="95.35" y1="153.40" x2="136.15" y2="112.60" stroke="#7dd3fc" stroke-width="0.24" opacity="0.72"/>
+  <line x1="85.45" y1="153.40" x2="126.25" y2="112.60" stroke="#7dd3fc" stroke-width="0.24" opacity="0.72"/>
+  <line x1="75.55" y1="153.40" x2="89.38" y2="139.57" stroke="#7dd3fc" stroke-width="0.24" opacity="0.72"/>
+  <line x1="96.57" y1="132.38" x2="116.35" y2="112.60" stroke="#7dd3fc" stroke-width="0.24" opacity="0.72"/>
+  <line x1="70.60" y1="148.45" x2="83.80" y2="135.25" stroke="#7dd3fc" stroke-width="0.24" opacity="0.72"/>
+  <line x1="92.25" y1="126.80" x2="113.40" y2="105.65" stroke="#7dd3fc" stroke-width="0.24" opacity="0.72"/>
+  <line x1="70.60" y1="138.55" x2="113.40" y2="95.75" stroke="#7dd3fc" stroke-width="0.24" opacity="0.72"/>
+  <line x1="70.60" y1="128.65" x2="113.40" y2="85.85" stroke="#7dd3fc" stroke-width="0.24" opacity="0.72"/>
+  <line x1="70.60" y1="118.75" x2="113.40" y2="75.95" stroke="#7dd3fc" stroke-width="0.24" opacity="0.72"/>
+  <line x1="70.60" y1="108.85" x2="108.85" y2="70.60" stroke="#7dd3fc" stroke-width="0.24" opacity="0.72"/>
+  <line x1="70.60" y1="98.95" x2="98.95" y2="70.60" stroke="#7dd3fc" stroke-width="0.24" opacity="0.72"/>
+  <line x1="70.60" y1="89.05" x2="89.05" y2="70.60" stroke="#7dd3fc" stroke-width="0.24" opacity="0.72"/>
+  <line x1="70.60" y1="79.15" x2="79.15" y2="70.60" stroke="#7dd3fc" stroke-width="0.24" opacity="0.72"/>
+  <circle cx="90.00" cy="133.00" r="6.00" fill="#0d2d53" stroke="#e0f2fe" stroke-width="0.55"/>
+  <line x1="81.00" y1="133.00" x2="99.00" y2="133.00" stroke="#7dd3fc" stroke-width="0.28" stroke-dasharray="2.4,1.2,0.8,1.2"/>
+  <line x1="90.00" y1="124.00" x2="90.00" y2="142.00" stroke="#7dd3fc" stroke-width="0.28" stroke-dasharray="2.4,1.2,0.8,1.2"/>
+  <circle cx="170.00" cy="133.00" r="6.00" fill="#0d2d53" stroke="#e0f2fe" stroke-width="0.55"/>
+  <line x1="161.00" y1="133.00" x2="179.00" y2="133.00" stroke="#7dd3fc" stroke-width="0.28" stroke-dasharray="2.4,1.2,0.8,1.2"/>
+  <line x1="170.00" y1="124.00" x2="170.00" y2="142.00" stroke="#7dd3fc" stroke-width="0.28" stroke-dasharray="2.4,1.2,0.8,1.2"/>
+  <line x1="70.00" y1="154.00" x2="70.00" y2="170.00" stroke="#bae6fd" stroke-width="0.28"/>
+  <line x1="190.00" y1="154.00" x2="190.00" y2="170.00" stroke="#bae6fd" stroke-width="0.28"/>
+  <line x1="70.00" y1="170.00" x2="190.00" y2="170.00" stroke="#bae6fd" stroke-width="0.36"/>
+  <rect x="122.75" y="167.30" width="14.50" height="5.40" rx="0.9" fill="#0d2d53"/>
+  <text x="130.00" y="171.05" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="3.0" fill="#f1f5f9">120.0</text>
+  <line x1="90.00" y1="70.00" x2="90.00" y2="56.00" stroke="#bae6fd" stroke-width="0.28"/>
+  <line x1="170.00" y1="70.00" x2="170.00" y2="56.00" stroke="#bae6fd" stroke-width="0.28"/>
+  <line x1="90.00" y1="56.00" x2="170.00" y2="56.00" stroke="#bae6fd" stroke-width="0.36"/>
+  <rect x="123.50" y="53.30" width="13.00" height="5.40" rx="0.9" fill="#0d2d53"/>
+  <text x="130.00" y="57.05" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="3.0" fill="#f1f5f9">80.0</text>
+  <line x1="175.73" y1="131.21" x2="202.00" y2="123.00" stroke="#bae6fd" stroke-width="0.34"/>
+  <rect x="203.20" y="120.30" width="13.00" height="5.40" rx="0.9" fill="#0d2d53"/>
+  <text x="209.70" y="124.05" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="3.0" fill="#f1f5f9">R6.0</text>
+  <rect x="198.00" y="16.00" width="82.00" height="13.00" rx="1.6" fill="#0b2444" stroke="#7dd3fc" stroke-width="0.45"/>
+  <text x="239.00" y="24.06" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="3.2" font-weight="600" fill="#f1f5f9">Mounting Bracket 6061-T6</text>
+</svg>

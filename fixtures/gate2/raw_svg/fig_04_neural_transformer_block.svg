@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="834" height="306" viewBox="0 0 834 306">
+  <rect x="0" y="0" width="834" height="306" fill="#0f172a"/>
+  <rect x="36" y="48" width="190" height="56" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+  <text x="131" y="72.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#f8fafc">Token Embedding</text>
+  <text x="131" y="89.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#cbd5e1">[B, T, d_model]</text>
+  <rect x="316" y="48" width="176" height="56" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+  <text x="404" y="72.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#f8fafc">LayerNorm 1</text>
+  <text x="404" y="89.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#cbd5e1">RMSNorm</text>
+  <rect x="586" y="48" width="210" height="56" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+  <text x="691" y="72.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#f8fafc">Multi-Head Attention</text>
+  <text x="691" y="89.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#cbd5e1">causal mask</text>
+  <rect x="586" y="206" width="210" height="56" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+  <text x="691" y="230.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#f8fafc">Feed-Forward MLP</text>
+  <text x="691" y="247.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#cbd5e1">SwiGLU 4x</text>
+  <rect x="316" y="206" width="176" height="56" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+  <text x="404" y="230.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#f8fafc">LayerNorm 2</text>
+  <text x="404" y="247.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#cbd5e1">final norm</text>
+  <rect x="36" y="206" width="190" height="56" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+  <text x="131" y="230.08" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#f8fafc">Output Logits</text>
+  <text x="131" y="247.44" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#cbd5e1">[B, T, vocab]</text>
+  <path d="M 226 76 L 316 76" fill="none" stroke="#94a3b8" stroke-width="1.8"/>
+  <polygon points="316.00,76.00 308.00,80.20 308.00,71.80" fill="#94a3b8"/>
+  <rect x="242.40" y="66.00" width="57.20" height="20.00" rx="4" fill="#0f172a" stroke="none"/>
+  <text x="271.00" y="79.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#f8fafc">tokens</text>
+  <path d="M 492 76 L 586 76" fill="none" stroke="#94a3b8" stroke-width="1.8"/>
+  <polygon points="586.00,76.00 578.00,80.20 578.00,71.80" fill="#94a3b8"/>
+  <rect x="516.00" y="66.00" width="46.00" height="20.00" rx="4" fill="#0f172a" stroke="none"/>
+  <text x="539.00" y="79.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#f8fafc">QKV</text>
+  <path d="M 691 104 L 691 206" fill="none" stroke="#94a3b8" stroke-width="1.8"/>
+  <polygon points="691.00,206.00 686.80,198.00 695.20,198.00" fill="#94a3b8"/>
+  <rect x="640.80" y="145.00" width="100.40" height="20.00" rx="4" fill="#0f172a" stroke="none"/>
+  <text x="691.00" y="158.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#f8fafc">resid + attn</text>
+  <path d="M 586 234 L 492 234" fill="none" stroke="#94a3b8" stroke-width="1.8"/>
+  <polygon points="492.00,234.00 500.00,229.80 500.00,238.20" fill="#94a3b8"/>
+  <rect x="492.40" y="224.00" width="93.20" height="20.00" rx="4" fill="#0f172a" stroke="none"/>
+  <text x="539.00" y="237.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#f8fafc">resid + mlp</text>
+  <path d="M 316 234 L 226 234" fill="none" stroke="#94a3b8" stroke-width="1.8"/>
+  <polygon points="226.00,234.00 234.00,229.80 234.00,238.20" fill="#94a3b8"/>
+  <rect x="238.80" y="224.00" width="64.40" height="20.00" rx="4" fill="#0f172a" stroke="none"/>
+  <text x="271.00" y="237.80" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="10.5" fill="#f8fafc">LM head</text>
+</svg>
