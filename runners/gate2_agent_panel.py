@@ -43,7 +43,7 @@ sys.path.insert(0, str(ROOT))
 
 from oracles.dxf_oracle import grade_dxf  # noqa: E402
 from oracles.pdf_oracle import decode_png_rgb  # noqa: E402
-from oracles.svg_oracle import DEFAULT_BUNDLED_FONTS_DIR, grade_svg  # noqa: E402
+from oracles.svg_oracle import DEFAULT_BUNDLED_FONTS_DIR, build_font_args, grade_svg  # noqa: E402
 from runners.panel_media import compose_contact_sheet, encode_png_rgb  # noqa: E402
 from runners.panel_providers import (  # noqa: E402
     DEFAULT_JUDGE_MODELS,
@@ -675,12 +675,30 @@ def build_resvg_cmd(
     fonts_dir: Path = DEFAULT_BUNDLED_FONTS_DIR,
     width: int = DEFAULT_RESVG_WIDTH,
 ) -> list[str]:
-    """Builds the uniform `resvg` command (loads bundled fonts alongside system fonts)."""
+    """Builds the uniform `resvg` command (loads bundled fonts and generic-family fallbacks)."""
+    try:
+        font_args = build_font_args(fonts_dir)
+    except FileNotFoundError:
+        font_args = [
+            "--use-fonts-dir",
+            str(fonts_dir),
+            "--font-family",
+            "IBM Plex Sans",
+            "--sans-serif-family",
+            "IBM Plex Sans",
+            "--serif-family",
+            "IBM Plex Sans",
+            "--cursive-family",
+            "IBM Plex Sans",
+            "--fantasy-family",
+            "IBM Plex Sans",
+            "--monospace-family",
+            "JetBrains Mono",
+        ]
     return [
         resvg_bin,
         "--quiet",
-        "--use-fonts-dir",
-        str(fonts_dir),
+        *font_args,
         "--width",
         str(int(width)),
         str(svg_path),

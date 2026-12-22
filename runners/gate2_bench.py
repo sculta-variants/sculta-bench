@@ -1449,7 +1449,7 @@ def main(argv: list[str] | None = None) -> int:
     tool_versions = collect_tool_versions(sculta_bin=sculta_bin, fonts_dir=resolved_fonts_dir)
     disk_mb = collect_disk_mb(sculta_bin)
     task_results: list[dict[str, Any]] = []
-    resvg_font_args = ["--use-fonts-dir", str(resolved_fonts_dir)]
+    resvg_font_args = svg_oracle._build_font_args(resolved_fonts_dir, _font_hash)
 
     prev_sigterm = None
     sigterm_installed = False

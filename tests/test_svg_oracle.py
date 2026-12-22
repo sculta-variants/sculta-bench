@@ -2885,6 +2885,65 @@ class SvgOracleTests(unittest.TestCase):
                 v_node = self._grade(f"d011_p12_node_{label}.svg", svg_node, pack="figure")
                 self.assertTrue(v_node["ok"], v_node["errors"])
 
+    def test_generic_font_fallbacks_pass_under_skip_system_fonts(self) -> None:
+        # Simulates bare Linux runners lacking system Times/Arial/Courier fonts.
+        family_cases = [
+            ("default", "", 12, "#0f172a", "DefaultText"),
+            ("sans_serif", ' font-family="sans-serif"', 12, "#0f172a", "SansText"),
+            ("serif", ' font-family="serif"', 12, "#0f172a", "SerifText"),
+            ("monospace", ' font-family="monospace"', 10, "#475569", "MonoText"),
+            ("arial", ' font-family="Arial"', 12, "#0f172a", "ArialText"),
+            ("times_serif", ' font-family="Times,serif"', 12, "#0f172a", "TimesText"),
+        ]
+        for label, attr, fs, fg, term in family_cases:
+            svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="240" height="80">
+              <rect x="0" y="0" width="240" height="80" fill="#ffffff"/>
+              <text x="20" y="45"{attr} font-size="{fs}" fill="{fg}">{term}</text>
+            </svg>"""
+            with self.subTest(family=label):
+                path = _write_svg(self.tmp, f"skip_sys_{label}.svg", svg)
+                v = grade_svg(path, required_terms=[term], skip_system_fonts=True)
+                self.assertTrue(v["ok"], f"{label}: {v['errors']}")
+
+        # Plan room with unspecified font-family must keep its interior anchor and pass.
+        plan_svg = """<svg xmlns="http://www.w3.org/2000/svg" width="320" height="220">
+          <rect x="0" y="0" width="320" height="220" fill="#ffffff"/>
+          <rect x="40" y="40" width="240" height="140" fill="none" stroke="#000000" stroke-width="2"/>
+          <line x1="280" y1="85" x2="280" y2="135" stroke="#ffffff" stroke-width="6"/>
+          <text x="160" y="115" text-anchor="middle" font-size="14" fill="#0f172a">Office</text>
+        </svg>"""
+        plan_path = _write_svg(self.tmp, "skip_sys_plan.svg", plan_svg)
+        v_plan = grade_svg(
+            plan_path,
+            pack="plan",
+            check_plan_egress=True,
+            required_terms=["Office"],
+            min_door_px=36.0,
+            skip_system_fonts=True,
+        )
+        self.assertTrue(v_plan["ok"], v_plan["errors"])
+        self.assertEqual(v_plan["metrics"]["room_count"], 1)
+
+        # Subset fonts_dir containing only IBMPlexSans-Regular.otf maps monospace -> IBM Plex Sans.
+        sans_only = self.tmp / "skip_sys_sans_only"
+        sans_only.mkdir()
+        shutil.copy2(
+            DEFAULT_BUNDLED_FONTS_DIR / "IBMPlexSans-Regular.otf",
+            sans_only / "IBMPlexSans-Regular.otf",
+        )
+        mono_svg = """<svg xmlns="http://www.w3.org/2000/svg" width="240" height="80">
+          <rect x="0" y="0" width="240" height="80" fill="#ffffff"/>
+          <text x="20" y="45" font-family="monospace" font-size="11" fill="#0f172a">MonoFallback</text>
+        </svg>"""
+        mono_path = _write_svg(self.tmp, "skip_sys_mono_fallback.svg", mono_svg)
+        v_fb = grade_svg(
+            mono_path,
+            required_terms=["MonoFallback"],
+            fonts_dir=sans_only,
+            skip_system_fonts=True,
+        )
+        self.assertTrue(v_fb["ok"], v_fb["errors"])
+
 
 if __name__ == "__main__":
     unittest.main()

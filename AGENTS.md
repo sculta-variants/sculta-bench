@@ -16,4 +16,4 @@ Reproducible benchmark harness and independent external oracles (`AGPL-3.0-only`
 nix develop --no-write-lock-file --command python3 -m unittest discover -s tests -v
 ```
 
-*(168 unit tests passing, 0 skips across Gate 1 & Gate 2 oracles, suites, and panel drivers.)*
+*(169 unit tests passing, 0 skips across Gate 1 & Gate 2 oracles, suites, and panel drivers.)*

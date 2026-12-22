@@ -17,8 +17,67 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Install poppler-utils
-        run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install poppler-utils, graphviz, bubblewrap, and fallback fonts
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils graphviz bubblewrap fonts-dejavu-core fonts-liberation
+
+      - name: Install ezdxf==1.4.4
+        run: python3 -m pip install --no-cache-dir ezdxf==1.4.4
+
+      - name: Cache resvg & usvg 0.51.0
+        id: cache-resvg-usvg
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/resvg
+            ~/.cargo/bin/usvg
+          key: ${{ runner.os }}-resvg-usvg-0.51.0
+
+      - name: Install resvg & usvg 0.51.0
+        if: steps.cache-resvg-usvg.outputs.cache-hit != 'true'
+        run: |
+          cargo install --locked resvg --version 0.51.0
+          cargo install --locked usvg --version 0.51.0
+
+      - name: Cache d2 v0.9.0
+        id: cache-d2
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/bin/d2
+          key: ${{ runner.os }}-d2-v0.9.0
+
+      - name: Install d2 v0.9.0
+        if: steps.cache-d2.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/.local/bin
+          tmp_dir="$(mktemp -d)"
+          trap 'rm -rf "$tmp_dir"' EXIT
+          curl -fsSL "https://github.com/d2lang/d2/releases/download/v0.9.0/d2-v0.9.0-linux-amd64.tar.gz" -o "$tmp_dir/d2.tar.gz"
+          tar -xzf "$tmp_dir/d2.tar.gz" -C "$tmp_dir"
+          d2_bin="$(find "$tmp_dir" -type f -name d2 -perm -u+x | head -n 1)"
+          test -n "$d2_bin"
+          install -m 0755 "$d2_bin" ~/.local/bin/d2
+
+      - name: Add tool bins to PATH and verify versions
+        run: |
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.cargo/bin:$HOME/.local/bin:$PATH"
+          resvg --version
+          usvg --version
+          d2 --version
+          dot -V
+          python3 -c "import ezdxf; print(ezdxf.__version__)"
+
+      - name: Ensure bubblewrap userns readiness
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          bwrap --version
+          bwrap --ro-bind / / true
+
+      - name: Verify Gate 2 fixture determinism
+        run: python3 fixtures/gate2/build_fixtures.py --check
 
       - name: Run oracle unit tests
         run: python3 -m unittest discover -s tests -v

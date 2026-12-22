@@ -21,7 +21,7 @@ Independent external oracle verifiers and funding-gate benchmark suites for the 
 - `runners/panel_providers.py` — Matched task prompt builder (zero oracle/fixture leakage), CLI runners/telemetry parsers (`claude`, `codex`, `agy`), and non-author cross-provider blind vision judge.
 - `runners/panel_media.py` — Pure-Python PNG contact-sheet composer (`pdftoppm` / `soffice` / `qlmanage`) and anonymized A/B/C blind packaging (`blind_key.json` + `review_sheet.html`).
 - `GATE2_CERTIFICATION.md` — Quota-gated runbook for deferred Gate 2 live multi-provider agent certification (`smoke-5` / `stratified-10` / `full-25`).
-- `tests/` — 168 unit tests covering PDF/PPTX/SVG/DXF external oracles, Gate 1 & Gate 2 fixture invariants, and Gate 1 & Gate 2 panel drivers/scorers (0 skips).
+- `tests/` — 169 unit tests covering PDF/PPTX/SVG/DXF external oracles, Gate 1 & Gate 2 fixture invariants, and Gate 1 & Gate 2 panel drivers/scorers (0 skips).
 - `runs/` & `results/` *(gitignored)* — Ephemeral benchmark logs, `.pptx-venv`, panel runs, and JSON reports.
 
 ## Usage & Verification

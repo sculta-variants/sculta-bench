@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import functools
 import hashlib
 import json
 import math
@@ -1634,6 +1635,144 @@ def _resolve_fonts_dir(fonts_dir: Path | str | None) -> tuple[Path, str]:
         digest.update(fp.read_bytes())
         digest.update(b"\0")
     return (target, digest.hexdigest())
+
+
+_RESVG_LIST_FONT_FAMILY_RE = re.compile(r":\s*'([^']+?)(?:\s*\([^)]*\))?'\s*,")
+
+
+@functools.lru_cache(maxsize=16)
+def _discover_font_families(resolved_fonts_str: str, font_set_hash: str) -> tuple[str, ...]:
+    """Discovers loaded font family names in `resolved_fonts_str` via `resvg --list-fonts`."""
+    del font_set_hash  # Part of cache key so mutations under the same path re-scan.
+    families: list[str] = []
+    seen: set[str] = set()
+
+    def _add(name: str) -> None:
+        cleaned = name.strip()
+        if cleaned and cleaned not in seen:
+            seen.add(cleaned)
+            families.append(cleaned)
+
+    if shutil.which("resvg") is not None:
+        try:
+            with tempfile.TemporaryDirectory(prefix="sculta_font_probe_") as tmpdir:
+                tmp = Path(tmpdir)
+                probe_svg = tmp / "probe.svg"
+                probe_png = tmp / "probe.png"
+                probe_svg.write_text(
+                    '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>',
+                    encoding="utf-8",
+                )
+                proc = _run_subprocess(
+                    [
+                        "resvg",
+                        "--skip-system-fonts",
+                        "--use-fonts-dir",
+                        resolved_fonts_str,
+                        "--list-fonts",
+                        str(probe_svg),
+                        str(probe_png),
+                    ]
+                )
+                if proc.returncode == 0:
+                    combined = f"{proc.stdout or ''}\n{proc.stderr or ''}"
+                    for line in combined.splitlines():
+                        m = _RESVG_LIST_FONT_FAMILY_RE.search(line)
+                        if m:
+                            _add(m.group(1))
+        except (OSError, RuntimeError):
+            pass
+
+    if not families:
+        target = Path(resolved_fonts_str)
+        if target.is_dir():
+            names = [
+                p.name.lower()
+                for p in sorted(target.iterdir())
+                if p.is_file() and p.suffix.lower() in (".otf", ".ttf")
+            ]
+            if any(tok in n for n in names for tok in ("ibm", "plex", "sans")):
+                _add("IBM Plex Sans")
+            if any(tok in n for n in names for tok in ("jetbrains", "mono")):
+                _add("JetBrains Mono")
+
+    return tuple(families)
+
+
+def _build_font_args(
+    resolved_fonts: Path,
+    font_set_hash: str,
+    *,
+    skip_system_fonts: bool = False,
+) -> list[str]:
+    """Builds deterministic `usvg`/`resvg` font-dir and generic-family fallback flags."""
+    families = _discover_font_families(str(resolved_fonts.resolve()), font_set_hash)
+
+    def _is_mono(name: str) -> bool:
+        low = name.lower()
+        return any(tok in low for tok in ("mono", "code", "courier"))
+
+    if "IBM Plex Sans" in families:
+        sans_family = "IBM Plex Sans"
+    else:
+        sans_family = next(
+            (name for name in families if not _is_mono(name)),
+            families[0] if families else "IBM Plex Sans",
+        )
+
+    if "JetBrains Mono" in families:
+        mono_family = "JetBrains Mono"
+    else:
+        mono_family = next(
+            (name for name in families if _is_mono(name)),
+            sans_family,
+        )
+
+    serif_family = next(
+        (
+            name
+            for name in families
+            if "serif" in name.lower() and "sans" not in name.lower()
+        ),
+        sans_family,
+    )
+
+    args: list[str] = []
+    if skip_system_fonts:
+        args.append("--skip-system-fonts")
+    args.extend(
+        [
+            "--use-fonts-dir",
+            str(resolved_fonts),
+            "--font-family",
+            sans_family,
+            "--sans-serif-family",
+            sans_family,
+            "--serif-family",
+            serif_family,
+            "--cursive-family",
+            sans_family,
+            "--fantasy-family",
+            sans_family,
+            "--monospace-family",
+            mono_family,
+        ]
+    )
+    return args
+
+
+def build_font_args(
+    fonts_dir: Path | str | None = None,
+    *,
+    skip_system_fonts: bool = False,
+) -> list[str]:
+    """Public wrapper resolving `fonts_dir` and returning `usvg`/`resvg` font args."""
+    resolved_fonts, font_set_hash = _resolve_fonts_dir(fonts_dir)
+    return _build_font_args(
+        resolved_fonts,
+        font_set_hash,
+        skip_system_fonts=skip_system_fonts,
+    )
 
 
 def _run_subprocess(cmd: list[str]) -> subprocess.CompletedProcess[str]:
@@ -5828,6 +5967,7 @@ def grade_svg(
     min_door_px: float | None = None,
     fonts_dir: Path | str | None = None,
     zoom: float | None = None,
+    skip_system_fonts: bool = False,
 ) -> dict:
     """Independently grades an SVG artifact via `usvg` + `resvg`."""
     if pack not in VALID_PACKS:
@@ -5870,7 +6010,11 @@ def grade_svg(
             font_set_hash=font_set_hash,
         )
 
-    font_args = ["--use-fonts-dir", str(resolved_fonts)]
+    font_args = _build_font_args(
+        resolved_fonts,
+        font_set_hash,
+        skip_system_fonts=skip_system_fonts,
+    )
 
     with tempfile.TemporaryDirectory(prefix="sculta_svg_oracle_") as tmpdir:
         tmp = Path(tmpdir)
