@@ -27,6 +27,7 @@ import os
 import random
 import re
 import shutil
+import signal
 import stat
 import statistics
 import subprocess
@@ -114,68 +115,11 @@ BLIND_DISPLAY_PACK: dict[str, str] = {
     "wire": "wireframe",
 }
 
-BLIND_FORBIDDEN_TOKENS: tuple[str, ...] = (
-    "sculta-2d",
-    "sculta_2d",
-    "sculta",
-    "raw-svg",
-    "raw_svg",
-    "raw svg",
-    "raw.svg",
-    "d2",
-    "claude",
-    "codex",
-    "agy",
-    "anthropic",
-    "openai",
-    "google",
-    "gemini",
-    "opus",
-    "sonnet",
-    "haiku",
-    "fable",
-    "gpt",
-)
-
+# Keep the sanitizer and the final public-output check on the same patterns.
+# Match distinctive names even in identifiers, but preserve words like "octopus".
 _BLIND_FORBIDDEN_RE = re.compile(
-    r"(?<![A-Za-z0-9])("
-    + "|".join(re.escape(tok) for tok in BLIND_FORBIDDEN_TOKENS)
-    + r")(?![A-Za-z0-9])",
-    re.IGNORECASE,
-)
-
-# Exact substring safety check for distinctive tool/vendor tokens in blind outputs.
-_BLIND_SUBSTRING_TOKENS: tuple[str, ...] = (
-    "sculta-2d",
-    "sculta_2d",
-    "sculta",
-    "raw-svg",
-    "raw_svg",
-    "raw svg",
-    "raw.svg",
-    "d2",
-    "claude",
-    "codex",
-    "agy",
-    "anthropic",
-    "openai",
-    "google",
-    "gemini",
-)
-
-# Word-boundary check for short/model-family tokens so benign prose words are not false-flagged.
-_BLIND_WORD_ONLY_TOKENS: tuple[str, ...] = (
-    "opus",
-    "sonnet",
-    "haiku",
-    "fable",
-    "gpt",
-)
-
-_BLIND_WORD_ONLY_RE = re.compile(
-    r"(?<![A-Za-z0-9])("
-    + "|".join(re.escape(tok) for tok in _BLIND_WORD_ONLY_TOKENS)
-    + r")(?![A-Za-z0-9])",
+    r"sculp?ta(?:[-_]2d)?|raw[\s._-]*svg|d2|claude|codex|agy|anthropic|openai|google|gemini"
+    r"|(?:chat)?gpt[\w.-]*|(?<![A-Za-z0-9])(?:opus|sonnet|haiku|fable)[\d.]*(?![A-Za-z])",
     re.IGNORECASE,
 )
 
@@ -311,7 +255,9 @@ def _default_session_work_root(manifest_path: Path) -> Path:
 
 
 def _sb_quote(path: Path) -> str:
-    return str(path).replace("\\", "\\\\").replace('"', '\\"')
+    if '"' in str(path):
+        raise ValueError(f"Seatbelt paths cannot contain double quotes: {path}")
+    return str(path).replace("\\", "\\\\")
 
 
 def _check_bwrap_functional(bwrap_bin: str) -> bool:
@@ -326,6 +272,60 @@ def _check_bwrap_functional(bwrap_bin: str) -> bool:
         return proc.returncode == 0
     except (OSError, subprocess.TimeoutExpired):
         return False
+
+
+def _seatbelt_history_rules() -> list[str]:
+    """Mask repository transcripts, including aliases of the home and checkout paths."""
+    home = Path.home()
+    codex_roots = {home / ".codex"}
+    claude_roots = {home / ".claude"}
+    if os.environ.get("CODEX_HOME"):
+        codex_roots.add(Path(os.environ["CODEX_HOME"]).expanduser())
+    if os.environ.get("CLAUDE_CONFIG_DIR"):
+        claude_roots.add(Path(os.environ["CLAUDE_CONFIG_DIR"]).expanduser())
+
+    rules: list[str] = []
+
+    def protect_parent(path: Path) -> None:
+        # Moving the parent would put every store below a new, unmasked path.
+        for p in sorted({path, path.resolve()}):
+            rules.append(f'(deny file-write-unlink (literal "{_sb_quote(p)}"))')
+
+    def deny_stores(root: Path, directories: tuple[str, ...], prefixes: str) -> None:
+        protect_parent(root)
+        for name in directories:
+            path = root / name
+            for p in sorted({path, path.resolve()}):
+                rules.append(f'(deny file-read* file-write* (subpath "{_sb_quote(p)}"))')
+        # Include versioned SQLite databases, journals, WAL and SHM sidecars,
+        # and files created after the sandbox starts.
+        for p in sorted({root, root.resolve()}):
+            pattern = f"^{re.escape(str(p))}/({prefixes})"
+            rules.append(f'(deny file-read* file-write* (regex #"{pattern}"))')
+
+    for root in sorted(codex_roots):
+        deny_stores(root, ("sessions", "archived_sessions"),
+                    r"thread_history|state|logs|memories|history\.jsonl|session_index\.jsonl")
+
+    gemini = home / ".gemini"
+    protect_parent(gemini)
+    for name in ("antigravity-cli", "antigravity"):
+        deny_stores(gemini / name, ("brain", "conversations"), r"conversation_summaries\.db")
+
+    # Claude encodes the absolute working directory as a project slug. Match
+    # submodules, other checkout prefixes, and projects created after launch.
+    repo = ROOT.parent.resolve()
+    slugs = {"sculta-variants", re.sub(r"[^a-zA-Z0-9]", "-", str(repo))}
+    for root in sorted(claude_roots):
+        protect_parent(root)
+        projects = root / "projects"
+        protect_parent(projects)
+        for path in sorted({projects, projects.resolve()}):
+            prefix = re.escape(str(path))
+            for slug in sorted(slugs):
+                pattern = f"^{prefix}/[^/]*{slug}[^/]*(/|$)"
+                rules.append(f'(deny file-read* file-write* (regex #"{pattern}"))')
+    return rules
 
 
 def wrap_sandboxed_cmd(
@@ -371,6 +371,7 @@ def wrap_sandboxed_cmd(
         lines.append(f'(allow file-read* file-write* (subpath "{_sb_quote(wd_real)}"))')
         lines.append(f'(allow file-read* file-map-executable (subpath "{_sb_quote(rt_real)}"))')
         lines.append(f'(deny file-write* (subpath "{_sb_quote(rt_real)}"))')
+        lines.extend(_seatbelt_history_rules())
         profile_path = rt_real / "sandbox.sb"
         rt_real.mkdir(parents=True, exist_ok=True)
         profile_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -384,12 +385,42 @@ def wrap_sandboxed_cmd(
             (p for p in denied_real if p.exists()),
             key=lambda p: len(p.parts),
         )
-        args = [bwrap_bin, "--ro-bind", "/", "/"]
+        # Mount scratch space before masks. Keep /tmp available for staged
+        # executables and mask any denied paths there independently.
+        args = [
+            bwrap_bin, "--ro-bind", "/", "/", "--dev", "/dev",
+            "--tmpfs", "/var/tmp", "--setenv", "TMPDIR", "/var/tmp",
+        ]
+        # Give new state files a private, writable home. Retain installed CLI
+        # state where present, without rebinding an alias of a denied tree.
+        home = Path.home()
+        arm_home = wd_real.parent / "home"
+        arm_home.mkdir(mode=0o700, exist_ok=True)
         for dp in existing_denied:
             if dp.is_dir():
                 args.extend(["--tmpfs", str(dp)])
             else:
                 args.extend(["--ro-bind", "/dev/null", str(dp)])
+        args.extend(["--tmpfs", str(arm_home), "--setenv", "HOME", str(arm_home)])
+        for name, variable in (
+            (".claude", "CLAUDE_CONFIG_DIR"),
+            (".codex", "CODEX_HOME"),
+            (".gemini", None),
+            (".config/agy", None),
+        ):
+            dest = arm_home / name
+            src = home / name
+            if variable:
+                if os.environ.get(variable):
+                    src = Path(os.environ[variable]).expanduser()
+                args.extend(["--setenv", variable, str(dest)])
+            src = src.resolve()
+            if src.is_dir() and not any(
+                src.is_relative_to(dp) or dp.is_relative_to(src) for dp in denied_real
+            ):
+                args.extend(["--bind", str(src), str(dest)])
+            else:
+                args.extend(["--dir", str(dest)])
         args.extend(
             [
                 "--bind",
@@ -1090,6 +1121,47 @@ def _attach_codex_sculta_2d_mcp(cmd: list[str], sculta_bin: str, workdir: Path) 
     return [*cmd[:insert_at], *mcp_flags, *cmd[insert_at:]]
 
 
+def _kill_arm_group(proc: subprocess.Popen) -> None:
+    # The leader can exit before its helpers close inherited pipes. On macOS
+    # killpg can report EPERM for an already-dead group.
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+
+
+class _LiveArms:
+    """Serialize cancellation with launching and registering each new session."""
+
+    def __init__(self) -> None:
+        self.stop_event = threading.Event()
+        self._lock = threading.Lock()
+        self._live: set[subprocess.Popen] = set()
+
+    def spawn(self, cmd: list[str], cwd: Path, env: dict[str, str]) -> subprocess.Popen:
+        with self._lock:
+            if self.stop_event.is_set():
+                raise concurrent.futures.CancelledError()
+            proc = subprocess.Popen(
+                cmd, cwd=str(cwd), env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                text=True, start_new_session=True,
+            )
+            self._live.add(proc)
+            return proc
+
+    def finish(self, proc: subprocess.Popen) -> None:
+        with self._lock:
+            # Even a successful CLI can leave helpers writing to the sandbox.
+            _kill_arm_group(proc)
+            self._live.discard(proc)
+
+    def cancel(self) -> None:
+        with self._lock:
+            self.stop_event.set()
+            for proc in self._live:
+                _kill_arm_group(proc)
+
+
 def execute_gate2_provider_run(
     *,
     provider: str,
@@ -1107,6 +1179,7 @@ def execute_gate2_provider_run(
     codex_sandbox: str = "bypass",
     effort: str | None = None,
     max_budget_usd: float | None = None,
+    live_arms: _LiveArms | None = None,
     dry_run: bool = False,
 ) -> dict[str, Any]:
     """Runs one `(task, provider, tool)` Gate 2 arm inside an OS-enforced sandbox."""
@@ -1191,32 +1264,21 @@ def execute_gate2_provider_run(
     env = ensure_path_env()
     t0 = time.perf_counter()
     timed_out = False
-    try:
-        proc = subprocess.run(
-            run_cmd,
-            cwd=str(workdir),
-            env=env,
-            capture_output=True,
-            text=True,
-            timeout=timeout_sec,
-            check=False,
-        )
-        rc = proc.returncode
-        stdout = proc.stdout
-        stderr = proc.stderr
-    except subprocess.TimeoutExpired as exc:
-        timed_out = True
-        rc = 124
-        stdout = (
-            exc.stdout.decode("utf-8", errors="replace")
-            if isinstance(exc.stdout, bytes)
-            else (exc.stdout or "")
-        )
-        stderr = (
-            exc.stderr.decode("utf-8", errors="replace")
-            if isinstance(exc.stderr, bytes)
-            else (exc.stderr or "")
-        ) + f"\n[gate2_agent_panel] TimeoutExpired after {timeout_sec}s"
+    live_arms = live_arms or _LiveArms()
+    with live_arms.spawn(run_cmd, workdir, env) as proc:
+        try:
+            stdout, stderr = proc.communicate(timeout=timeout_sec)
+            rc = proc.returncode
+        except subprocess.TimeoutExpired as exc:
+            timed_out = True
+            rc = 124
+            stdout = (exc.stdout or b"").decode("utf-8", errors="replace")
+            stderr = (exc.stderr or b"").decode("utf-8", errors="replace")
+            stderr += f"\n[gate2_agent_panel] TimeoutExpired after {timeout_sec}s"
+        finally:
+            live_arms.finish(proc)
+    if live_arms.stop_event.is_set():
+        raise concurrent.futures.CancelledError()
     wall_ms = round((time.perf_counter() - t0) * 1000.0, 2)
 
     (meta_dir / "stdout.jsonl").write_text(stdout, encoding="utf-8")
@@ -1319,10 +1381,10 @@ def _is_safe_regular_file(path: Path, root_real: Path) -> tuple[bool, str | None
     return True, None
 
 
-def _copy_file_nofollow(src: Path, dst: Path) -> None:
+def _copy_file_nofollow(src: Path, dst: Path, *, dir_fd: int | None = None) -> None:
     """Copies a regular single-link file without following symlinks (`O_NOFOLLOW`)."""
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
-    fd = os.open(src, flags)
+    # O_NONBLOCK also prevents a swapped-in FIFO from stalling the host.
+    fd = os.open(src, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=dir_fd)
     try:
         st = os.fstat(fd)
         if not stat.S_ISREG(st.st_mode):
@@ -1354,7 +1416,11 @@ def _validate_tree_regular_no_links(root: Path, label: str) -> None:
     if not stat.S_ISDIR(root_st.st_mode):
         raise ValueError(f"unsafe {label}: not a directory: `{root}`")
     root_real = root.resolve(strict=True)
-    for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+
+    def fail_walk(exc: OSError) -> None:
+        raise ValueError(f"unsafe {label}: unreadable directory: {exc.filename}") from exc
+
+    for dirpath, dirnames, filenames in os.walk(root, followlinks=False, onerror=fail_walk):
         dp = Path(dirpath)
         for dname in list(dirnames):
             entry = dp / dname
@@ -1422,61 +1488,49 @@ def _copy_sandbox_outputs(sandbox: Path, dest_dir: Path) -> list[str]:
     if dest_dir.exists():
         shutil.rmtree(dest_dir)
     dest_dir.mkdir(parents=True, exist_ok=True)
-    if not sandbox.exists():
-        return []
-    sandbox_st = os.lstat(sandbox)
-    if stat.S_ISLNK(sandbox_st.st_mode) or not stat.S_ISDIR(sandbox_st.st_mode):
-        return ["rejected sandbox root: symlink or non-directory"]
-    sandbox_real = sandbox.resolve(strict=True)
     violations: list[str] = []
+    dir_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
 
-    for dirpath, dirnames, filenames in os.walk(sandbox, followlinks=False):
-        dp = Path(dirpath)
-        rel_dir = dp.relative_to(sandbox)
-        is_root = rel_dir == Path(".")
-
-        keep_dirs: list[str] = []
-        for dname in sorted(dirnames):
-            if is_root and dname == "assets":
-                continue
-            entry = dp / dname
-            rel_posix = entry.relative_to(sandbox).as_posix()
+    def copy_dir(parent_fd: int, relative: Path) -> None:
+        # Pin each parent while opening children. Detached helpers can still
+        # rename directories after the provider process group has exited.
+        try:
+            names = sorted(os.listdir(parent_fd))
+        except OSError:
+            violations.append(f"rejected unreadable directory in sandbox: {relative}")
+            return
+        for name in names:
+            rel = relative / name
             try:
-                st = os.lstat(entry)
-            except OSError:
-                violations.append(f"rejected unreadable directory in sandbox: {rel_posix}")
-                continue
-            if stat.S_ISLNK(st.st_mode):
-                violations.append(f"rejected symlink in sandbox: {rel_posix}")
-                continue
-            if not stat.S_ISDIR(st.st_mode):
-                violations.append(f"rejected non-regular entry in sandbox: {rel_posix}")
-                continue
-            try:
-                resolved = entry.resolve(strict=True)
-            except OSError:
-                violations.append(f"rejected unresolvable directory in sandbox: {rel_posix}")
-                continue
-            if not resolved.is_relative_to(sandbox_real):
-                violations.append(f"rejected escaping directory in sandbox: {rel_posix}")
-                continue
-            keep_dirs.append(dname)
-            (dest_dir / entry.relative_to(sandbox)).mkdir(parents=True, exist_ok=True)
-        dirnames[:] = keep_dirs
-
-        for fname in sorted(filenames):
-            entry = dp / fname
-            rel_posix = entry.relative_to(sandbox).as_posix()
-            ok, reason = _is_safe_regular_file(entry, sandbox_real)
-            if not ok:
-                violations.append(f"rejected {reason} in sandbox: {rel_posix}")
-                continue
-            dst_path = dest_dir / entry.relative_to(sandbox)
-            try:
-                _copy_file_nofollow(entry, dst_path)
+                st = os.stat(name, dir_fd=parent_fd, follow_symlinks=False)
+                if stat.S_ISLNK(st.st_mode):
+                    violations.append(f"rejected symlink in sandbox: {rel}")
+                elif stat.S_ISDIR(st.st_mode):
+                    if rel == Path("assets"):
+                        continue
+                    child_fd = os.open(name, dir_flags, dir_fd=parent_fd)
+                    try:
+                        (dest_dir / rel).mkdir(exist_ok=True)
+                        copy_dir(child_fd, rel)
+                    finally:
+                        os.close(child_fd)
+                elif not stat.S_ISREG(st.st_mode):
+                    violations.append(f"rejected non_regular in sandbox: {rel}")
+                elif st.st_nlink != 1:
+                    violations.append(f"rejected hardlink(nlink={st.st_nlink}) in sandbox: {rel}")
+                else:
+                    _copy_file_nofollow(Path(name), dest_dir / rel, dir_fd=parent_fd)
             except (OSError, ValueError) as exc:
-                violations.append(f"rejected copy in sandbox ({rel_posix}): {exc}")
+                violations.append(f"rejected copy in sandbox ({rel}): {exc}")
 
+    try:
+        root_fd = os.open(sandbox, dir_flags)
+    except OSError as exc:
+        return [f"rejected sandbox root: {exc}"]
+    try:
+        copy_dir(root_fd, Path("."))
+    finally:
+        os.close(root_fd)
     return violations
 
 
@@ -1506,7 +1560,11 @@ def _scan_dir_link_violations(root: Path, label: str = "artifacts") -> list[str]
         root_real = root.resolve(strict=True)
     except OSError:
         return [f"rejected unresolvable {label} root"]
-    for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+
+    def report_unreadable(exc: OSError) -> None:
+        violations.append(f"rejected unreadable directory in {label}: {exc.filename}")
+
+    for dirpath, dirnames, filenames in os.walk(root, followlinks=False, onerror=report_unreadable):
         dp = Path(dirpath)
         keep_dirs: list[str] = []
         for dname in sorted(dirnames):
@@ -1549,23 +1607,18 @@ def _write_transcript(transcripts_dir: Path, rec: dict[str, Any]) -> None:
 
 def _scrub_blind_text(text: str) -> str:
     """Removes any tool or provider name mentions from blind-facing prose."""
-    cleaned = _BLIND_FORBIDDEN_RE.sub("[redacted]", text)
-    # Also neutralize any embedded `cad2d` (contains substring `d2`).
-    cleaned = re.sub(r"cad2d", "mechanical", cleaned, flags=re.IGNORECASE)
-    return cleaned
+    cleaned = re.sub(r"cad2d", "mechanical", text, flags=re.IGNORECASE)
+    return _BLIND_FORBIDDEN_RE.sub("[redacted]", cleaned)
 
 
 def _assert_blind_clean(text: str, context: str) -> None:
     low = text.lower()
     # Allow-list ONLY the exact 16-hex `"seed_hash"` field; zero general hex or pkg allow-lists.
     without_seed = re.sub(r'"seed_hash"\s*:\s*"[0-9a-f]{16}"', '"seed_hash":"HASH"', low)
-    for tok in _BLIND_SUBSTRING_TOKENS:
-        if tok in without_seed:
-            raise ValueError(f"blind scrub violation in {context}: found forbidden token `{tok}`")
-    word_match = _BLIND_WORD_ONLY_RE.search(without_seed)
+    word_match = _BLIND_FORBIDDEN_RE.search(without_seed)
     if word_match:
         raise ValueError(
-            f"blind scrub violation in {context}: found forbidden token `{word_match.group(1)}`"
+            f"blind scrub violation in {context}: found forbidden token `{word_match.group(0)}`"
         )
 
 
@@ -2476,6 +2529,7 @@ def _execute_one_panel_entry(
     max_budget_usd: float | None,
     dry_run: bool,
     keep_sandbox: bool,
+    live_arms: _LiveArms,
     lock: threading.Lock,
 ) -> dict[str, Any] | None:
     run_key = rec["run_key"]
@@ -2513,6 +2567,7 @@ def _execute_one_panel_entry(
             codex_sandbox=codex_sandbox,
             effort=effort,
             max_budget_usd=max_budget_usd,
+            live_arms=live_arms,
             dry_run=dry_run,
         )
     except Exception:
@@ -2628,6 +2683,8 @@ def _execute_one_panel_entry(
     }
 
     with lock:
+        if live_arms.stop_event.is_set():
+            raise concurrent.futures.CancelledError()
         rec.pop("reused_from", None)
         rec.pop("reused_baseline_model", None)
         rec.pop("cross_tier_baseline", None)
@@ -2743,8 +2800,9 @@ def run_panel_entries(
     executed = 0
     dry_commands: list[dict[str, Any]] = []
     lock = threading.Lock()
-    stop_event = threading.Event()
+    live_arms = _LiveArms()
     common_kwargs = {
+        "live_arms": live_arms,
         "panel_dir": panel_dir,
         "manifest_path": manifest_path,
         "manifest": manifest,
@@ -2765,38 +2823,48 @@ def run_panel_entries(
         "lock": lock,
     }
 
-    if parallel_providers and not dry_run and len(runnable) > 1:
+    def _run_group(entries: list[dict[str, Any]]) -> int:
+        count = 0
+        for entry in entries:
+            if live_arms.stop_event.is_set():
+                break
+            result = _execute_one_panel_entry(entry, task=tasks_by_id[entry["task_id"]], **common_kwargs)
+            if dry_run and result is not None:
+                dry_commands.append(result)
+            else:
+                count += 1
+        return count
+
+    if dry_run or not runnable:
+        executed = _run_group(runnable)
+    else:
+        # Keep even sequential Popen calls off the signal-handling thread.
+        # A signal between Popen and registration must never orphan a CLI.
         groups: dict[str, list[dict[str, Any]]] = defaultdict(list)
         for rec in runnable:
-            groups[rec["provider"]].append(rec)
+            groups[rec["provider"] if parallel_providers else "all"].append(rec)
 
-        def _run_group(entries: list[dict[str, Any]]) -> int:
-            count = 0
-            for entry in entries:
-                if stop_event.is_set():
-                    break
-                _execute_one_panel_entry(entry, task=tasks_by_id[entry["task_id"]], **common_kwargs)
-                count += 1
-            return count
+        def _terminate(signum: int, _frame: Any) -> None:
+            # Unwind into the same cancellation path as Ctrl-C.
+            raise SystemExit(128 + signum)
 
-        pool = concurrent.futures.ThreadPoolExecutor(max_workers=max(1, len(groups)))
+        previous = {}
+        pool = concurrent.futures.ThreadPoolExecutor(max_workers=len(groups))
         try:
-            futs = [pool.submit(_run_group, entries) for entries in groups.values()]
-            for fut in concurrent.futures.as_completed(futs):
-                executed += fut.result()
-        except KeyboardInterrupt:
-            stop_event.set()
-            pool.shutdown(wait=False, cancel_futures=True)
+            if threading.current_thread() is threading.main_thread():
+                for sig in (signal.SIGTERM, signal.SIGHUP):
+                    previous[sig] = signal.signal(sig, _terminate)
+            futures = [pool.submit(_run_group, entries) for entries in groups.values()]
+            for future in concurrent.futures.as_completed(futures):
+                executed += future.result()
+        except BaseException:
+            # Includes KeyboardInterrupt, SystemExit and failed sibling arms.
+            live_arms.cancel()
             raise
-        else:
-            pool.shutdown(wait=True)
-    else:
-        for rec in runnable:
-            dry_cmd = _execute_one_panel_entry(rec, task=tasks_by_id[rec["task_id"]], **common_kwargs)
-            if dry_run and dry_cmd is not None:
-                dry_commands.append(dry_cmd)
-            else:
-                executed += 1
+        finally:
+            for sig, handler in previous.items():
+                signal.signal(sig, handler)
+            pool.shutdown(wait=True, cancel_futures=True)
 
     return {
         "manifest_path": str(manifest_path),
@@ -2855,8 +2923,23 @@ def reparse_panel_entries(
         log_path = logs_root / run_key / "stdout.jsonl"
         art_dir = artifacts_root / run_key
 
-        # Never emit fake failed transcripts for pending runs with no saved log or artifacts.
-        if rec.get("status", "pending") == "pending" and not log_path.is_file() and not art_dir.is_dir():
+        sandbox_violations: list[str] = []
+        raw_rec_sg = rec.get("sandbox_guardrail_errors")
+        if isinstance(raw_rec_sg, list) and all(isinstance(x, str) for x in raw_rec_sg):
+            sandbox_violations.extend(raw_rec_sg)
+        elif "sandbox_guardrail_errors" in rec:
+            sandbox_violations.append("rejected malformed manifest sandbox_guardrail_errors")
+
+        # Leave genuinely untouched pending entries alone. A guardrail log is
+        # evidence too, even if the provider never produced stdout or artifacts.
+        sg_path = logs_root / run_key / "sandbox_guardrails.json"
+        if (
+            rec.get("status", "pending") == "pending"
+            and not sandbox_violations
+            and not log_path.is_file()
+            and not os.path.lexists(art_dir)
+            and not os.path.lexists(sg_path)
+        ):
             skipped_pending += 1
             continue
 
@@ -2864,20 +2947,18 @@ def reparse_panel_entries(
         stored_dxf_sha = str(rec.get("dxf_sha256") or "")
         stored_png_sha = str(rec.get("contact_sheet_sha256") or "")
 
-        sandbox_violations: list[str] = []
-        raw_rec_sg = rec.get("sandbox_guardrail_errors")
-        if isinstance(raw_rec_sg, list) and all(isinstance(x, str) for x in raw_rec_sg):
-            sandbox_violations.extend(raw_rec_sg)
-        sg_path = logs_root / run_key / "sandbox_guardrails.json"
-        if sg_path.is_file():
+        if os.path.lexists(sg_path):
             try:
+                if not stat.S_ISREG(sg_path.lstat().st_mode):
+                    raise ValueError("not a regular file")
                 sg_payload = json.loads(sg_path.read_text(encoding="utf-8"))
-            except (OSError, json.JSONDecodeError):
-                sg_payload = None
-            if isinstance(sg_payload, list) and all(isinstance(x, str) for x in sg_payload):
+                if not isinstance(sg_payload, list) or not all(isinstance(x, str) for x in sg_payload):
+                    raise ValueError("expected a list of strings")
+            except (OSError, ValueError, RecursionError):
+                sandbox_violations.append("rejected malformed sandbox_guardrails.json")
+            else:
                 sandbox_violations.extend(sg_payload)
-        if art_dir.is_dir():
-            sandbox_violations.extend(_scan_dir_link_violations(art_dir, label="artifacts"))
+        sandbox_violations.extend(_scan_dir_link_violations(art_dir, label="artifacts"))
         sandbox_violations = _dedupe_str_list(sandbox_violations)
 
         if log_path.is_file():

@@ -25,12 +25,13 @@ import hashlib
 import html
 import json
 import math
+import os
 import sys
 import tempfile
 from pathlib import Path
 from typing import Any
 
-BENCH_ROOT = Path(__file__).resolve().parent.parent.parent
+BENCH_ROOT = Path(os.path.abspath(__file__)).parent.parent.parent
 FIXTURES_DIR = BENCH_ROOT / "fixtures" / "gate2"
 SUITES_DIR = BENCH_ROOT / "suites"
 
@@ -2506,23 +2507,24 @@ time_wait -> closed: Timeout {
   style.fill: "#ffffff"
 }
 """,
+    # Bold edge labels reserve wider line masks for fallback fonts in headless renders.
     "fig_03_optical_ray_path": _d2_header("blueprint", "right")
     + """\
 illum: Illumination Stage (532 nm CW) {
   laser: Laser Source (532 nm)
   coll: Beam Collimator (f = 50 mm)
   lens: Focusing Lens (NA 0.45)
-  laser -> coll: 532 nm
-  coll -> lens: collimated
+  laser -> coll: 532 nm {style.bold: true}
+  coll -> lens: collimated {style.bold: true}
 }
 
 detect: Detection Stage (confocal) {
   dichroic: Dichroic Mirror (550 nm LP)
   cmos: CMOS Detector (16-bit 4K)
-  dichroic -> cmos: emission
+  dichroic -> cmos: emission {style.bold: true}
 }
 
-illum.lens -> detect.dichroic: focused
+illum.lens -> detect.dichroic: focused {style.bold: true}
 """,
     "fig_04_neural_transformer_block": _d2_header("clean-dark", "right")
     + """\
@@ -2533,11 +2535,11 @@ mlp: Feed-Forward MLP (SwiGLU 4x)
 ln2: LayerNorm 2 (final norm)
 logits: "Output Logits [B, T, vocab]"
 
-embed -> ln1: tokens
-ln1 -> attn: QKV
-attn -> mlp: resid + attn
-mlp -> ln2: resid + mlp
-ln2 -> logits: LM head
+embed -> ln1: tokens {style.bold: true}
+ln1 -> attn: QKV {style.bold: true}
+attn -> mlp: resid + attn {style.bold: true}
+mlp -> ln2: resid + mlp {style.bold: true}
+ln2 -> logits: LM head {style.bold: true}
 """,
     "fig_05_free_body_diagram": _d2_header("clean-light", "right")
     + """\
@@ -2871,7 +2873,7 @@ settings.rotate_btn -> confirm: rotate
 """,
     "wire_03_mobile_checkout": _d2_header("clean-light", "right")
     + """\
-pay: Payment (Mobile Portrait) {
+pay: Payment {
   grid-columns: 1
   grid-gap: 24
   status: "9:41  |  Checkout" {
@@ -2896,7 +2898,7 @@ pay: Payment (Mobile Portrait) {
   }
 }
 
-receipt: Order Receipt (Mobile Portrait) {
+receipt: Order Receipt {
   grid-columns: 1
   grid-gap: 24
   status: "9:42  |  Confirmed" {
@@ -3726,6 +3728,9 @@ def _collect_fixture_tree(root: Path) -> tuple[dict[str, bytes], dict[str, str]]
     for p in sorted(root.rglob("*")):
         rel = p.relative_to(root)
         rel_str = rel.as_posix()
+        if p.is_symlink():
+            unreadable[rel_str] = "symlink"
+            continue
         if rel_str == "build_fixtures.py":
             continue
         if p.name == ".DS_Store":
@@ -3744,6 +3749,11 @@ def _collect_fixture_tree(root: Path) -> tuple[dict[str, bytes], dict[str, str]]
 
 
 def check_determinism(fixtures_dir: Path, suites_dir: Path) -> int:
+    # Check lexical paths before traversal, including a symlinked fixtures/ parent.
+    for directory in (fixtures_dir.parent, fixtures_dir, suites_dir):
+        if directory.is_symlink():
+            print(f"Rejected symlinked output directory: {directory}", file=sys.stderr)
+            return 1
     with tempfile.TemporaryDirectory(prefix="sculta_gate2_check_") as tmpdir:
         tmp_root = Path(tmpdir)
         tmp_fix = tmp_root / "fixtures_gate2"
@@ -3772,7 +3782,9 @@ def check_determinism(fixtures_dir: Path, suites_dir: Path) -> int:
         for sname in ("gate2_2d_25.json", "gate2_2d_smoke.json"):
             exp_path = tmp_suites / sname
             act_path = suites_dir / sname
-            if not act_path.exists():
+            if act_path.is_symlink():
+                diffs.append(f"UNREADABLE suite: suites/{sname} (symlink)")
+            elif not act_path.exists():
                 diffs.append(f"MISSING suite: suites/{sname}")
             else:
                 try:

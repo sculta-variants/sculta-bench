@@ -1,8 +1,12 @@
 import hashlib
 import json
 import os
+import signal
 import stat
+import subprocess
+import sys
 import tempfile
+import time
 import unittest
 from collections import Counter
 from pathlib import Path
@@ -18,6 +22,9 @@ from runners.gate2_agent_panel import (
     SMOKE_5_TASK_IDS,
     STRATIFIED_10_TASK_IDS,
     _assert_blind_clean,
+    _blind_candidate_id,
+    _copy_sandbox_outputs,
+    _scrub_blind_text,
     _compute_fonts_dir_hash,
     _compute_package_evidence_sha256,
     _swap_dir_subtree,
@@ -1659,10 +1666,361 @@ print(json.dumps({{"type": "result", "num_turns": 2, "total_cost_usd": 0.03, "is
                 2,
             )
 
-    def test_os_sandbox_isolation_and_staging_validation(self) -> None:
-        import subprocess
-        import sys
+    def test_blind_variants_scrub_and_reject(self) -> None:
+        for value in (
+            "raw  svg", "raw\tsvg", "RAW._-SVG", "rawsvg", "Gpt4", "GPT123", "sculpta",
+            "gpt4o", "gpt6astra", "chatgpt", "ChatGPT-5.2", "opus5", "sonnet5", "haiku4.5", "fable5",
+        ):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    _assert_blind_clean(value, "probe")
+                self.assertEqual(_scrub_blind_text(value), "[redacted]")
+        self.assertEqual(_scrub_blind_text("octopus"), "octopus")
+        for task in json.loads(DEFAULT_SUITE_25.read_text())["tasks"]:
+            for field in (task["prompt"], task["theme"], *task["required_terms"]):
+                self.assertEqual(_scrub_blind_text(field), field)
+            for seed in ("sculta-gate2-blind-v1", "alternate", "seed"):
+                for provider in ("claude", "codex", "agy"):
+                    for label in "ABC":
+                        cid = _blind_candidate_id(seed, task["id"], provider, label)
+                        self.assertEqual(_scrub_blind_text(cid), cid)
+                        _assert_blind_clean(cid, "candidate")
 
+    def test_seatbelt_excludes_repository_session_history(self) -> None:
+        import re
+
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td).resolve()
+            home, repo, work, runtime = (base / name for name in ("user .(+)", "renamed", "work", "runtime"))
+            project = home / ".claude/projects"
+            slug = re.sub(r"[^a-zA-Z0-9]", "-", str(repo))
+            codex = home / ".codex"
+            gemini = home / ".gemini"
+            parents = [codex, project, project.parent, gemini]
+            blocked = [project / "-other-sculta-variants-submodule/history", project / slug / "history"]
+            for root in (codex, home / "custom-codex"):
+                blocked.extend(root / name for name in (
+                    "sessions/history", "archived_sessions/history", "thread_history.sqlite",
+                    "state_5.sqlite-wal", "logs_1.sqlite-shm", "memories/summary", "history.jsonl",
+                    "session_index.jsonl",
+                ))
+            for name in ("antigravity-cli", "antigravity"):
+                parents.append(gemini / name)
+                blocked.extend(gemini / name / store for store in (
+                    "brain/history", "conversations/history", "conversation_summaries.db",
+                    "conversation_summaries.db-wal",
+                ))
+            for path in blocked:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("prior session")
+            (codex / "auth.json").write_text("fake")
+            work.mkdir()
+            probe = (
+                "import subprocess\n"
+                "from pathlib import Path\n"
+                f"for name in {[str(p) for p in blocked]!r}:\n"
+                "    try: Path(name).read_text()\n"
+                "    except PermissionError: continue\n"
+                "    raise AssertionError(name)\n"
+                f"for parent in {[str(p) for p in parents]!r}:\n"
+                "    mv = subprocess.run(['/bin/mv', parent, parent + '2'], capture_output=True)\n"
+                "    assert mv.returncode and Path(parent).is_dir(), parent\n"
+                f"assert Path({str(codex / 'auth.json')!r}).read_text() == 'fake'\n"
+                f"Path({str(project / 'fresh-arm')!r}).mkdir()\n"
+            )
+            with (
+                mock.patch.object(Path, "home", return_value=home),
+                mock.patch("runners.gate2_agent_panel.ROOT", repo / "bench"),
+                mock.patch.dict(os.environ, CODEX_HOME=str(home / "custom-codex"), CLAUDE_CONFIG_DIR=""),
+                mock.patch("runners.gate2_agent_panel.sys.platform", "darwin"),
+                mock.patch("shutil.which", return_value="/usr/bin/sandbox-exec"),
+            ):
+                cmd = wrap_sandboxed_cmd(
+                    [sys.executable, "-c", probe], workdir=work, runtime_dir=runtime, denied_paths=[repo],
+                )
+            profile = (runtime / "sandbox.sb").read_text()
+            for marker in ("sculta-variants", slug, str(home / ".codex/sessions")):
+                self.assertIn(marker, profile)
+            if sys.platform == "darwin":
+                result = subprocess.run(cmd, cwd=work, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_seatbelt_rejects_quoted_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td).resolve()
+            quoted = base / 'bad"path'
+            for home, denied in ((quoted, base), (base, quoted)):
+                with (
+                    self.subTest(home=home, denied=denied),
+                    mock.patch.object(Path, "home", return_value=home),
+                    mock.patch("runners.gate2_agent_panel.sys.platform", "darwin"),
+                    mock.patch("shutil.which", return_value="/usr/bin/sandbox-exec"),
+                    self.assertRaisesRegex(ValueError, "double quotes"),
+                ):
+                    wrap_sandboxed_cmd(["true"], workdir=base, runtime_dir=base / "rt", denied_paths=[denied])
+
+    def test_bwrap_private_home_and_writable_state_preserve_denials(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td).resolve()
+            home, repo, work, runtime = (base / name for name in ("user", "repo", "work", "runtime"))
+            for directory in (home / ".claude", home / ".codex", repo, work, runtime):
+                directory.mkdir(parents=True)
+            (home / ".gemini").symlink_to(repo, target_is_directory=True)
+            with (
+                mock.patch.object(Path, "home", return_value=home),
+                mock.patch.dict(os.environ, CODEX_HOME="", CLAUDE_CONFIG_DIR=""),
+                mock.patch("runners.gate2_agent_panel.sys.platform", "linux"),
+                mock.patch("shutil.which", return_value="/usr/bin/bwrap"),
+                mock.patch("runners.gate2_agent_panel._check_bwrap_functional", return_value=True),
+            ):
+                cmd = wrap_sandboxed_cmd(["true"], workdir=work, runtime_dir=runtime, denied_paths=[repo])
+                (home / ".codex").rmdir()
+                empty = wrap_sandboxed_cmd(["true"], workdir=work, runtime_dir=runtime, denied_paths=[repo])
+            arm_home = base / "home"
+            binds = [(cmd[i + 1], cmd[i + 2]) for i, arg in enumerate(cmd) if arg == "--bind"]
+            for name in (".claude", ".codex"):
+                self.assertIn((str(home / name), str(arm_home / name)), binds)
+            self.assertNotIn(str(repo), [src for src, _ in binds])
+            self.assertIn(("--tmpfs", str(repo)), list(zip(cmd, cmd[1:])))
+            self.assertIn(("--tmpfs", str(arm_home)), list(zip(cmd, cmd[1:])))
+            self.assertIn(("--setenv", "HOME", str(arm_home)), list(zip(cmd, cmd[1:], cmd[2:])))
+
+            codex_home = empty[empty.index("CODEX_HOME") + 1]
+            self.assertEqual(codex_home, str(arm_home / ".codex"))
+            self.assertIn(("--dir", codex_home), list(zip(empty, empty[1:])))
+            self.assertIn(("--dev", "/dev"), list(zip(cmd, cmd[1:])))
+            tmp = cmd[cmd.index("TMPDIR") + 1]
+            self.assertIn(("--tmpfs", tmp), list(zip(cmd, cmd[1:])))
+            self.assertLess(cmd.index(tmp), cmd.index(str(repo)))
+            self.assertIn(("--dir", str(arm_home / ".gemini")), list(zip(cmd, cmd[1:])))
+            self.assertIn(("--dir", str(arm_home / ".config/agy")), list(zip(cmd, cmd[1:])))
+
+    def test_arm_timeout_after_leader_exits(self) -> None:
+        from runners.gate2_agent_panel import execute_gate2_provider_run
+
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            cmd = [sys.executable, "-c", (
+                "import subprocess, sys; print('partial', flush=True); "
+                "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(6)'], start_new_session=True)"
+            )]
+            with (
+                mock.patch("runners.gate2_agent_panel.build_claude_cmd", return_value=cmd),
+                mock.patch("os.killpg", side_effect=PermissionError),
+            ):
+                result = execute_gate2_provider_run(
+                    provider="claude", model="test", tool="raw-svg", workdir=base, meta_dir=base / "logs",
+                    task=json.loads(DEFAULT_SUITE_SMOKE.read_text())["tasks"][0],
+                    bins={"resvg_bin": "resvg"}, asset_names=[], timeout_sec=2,
+                )
+            self.assertEqual(result["exit_code"], 124)
+            self.assertTrue(result["timed_out"])
+            self.assertEqual((base / "logs/stdout.jsonl").read_text(), "partial\n")
+
+    def test_cancel_panel_kills_live_sessions_and_preserves_pending(self) -> None:
+        # Signal the driver group as a terminal would. The CLIs and their
+        # helpers are in independent sessions, so only the registry can stop them.
+        cli = """
+import os, subprocess, sys, time
+from pathlib import Path
+helper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+Path(sys.argv[1], str(os.getpid()) + ".pid").write_text(str(helper.pid))
+time.sleep(30)
+"""
+        driver = """
+import signal, sys
+from pathlib import Path
+from runners import gate2_agent_panel as panel
+base = Path(sys.argv[1])
+panel.resolve_gate2_tool_bins = lambda **kw: {"resvg_bin": "resvg"}
+panel._stage_run_runtime = lambda *a, **kw: {"resvg_bin": "resvg"}
+panel.wrap_sandboxed_cmd = lambda cmd, **kw: cmd
+panel.build_claude_cmd = panel.build_codex_cmd = lambda **kw: [sys.executable, "-c", sys.argv[2], str(base)]
+previous = {sig: signal.getsignal(sig) for sig in (signal.SIGTERM, signal.SIGHUP)}
+try:
+    panel.run_panel_entries(manifest_path=base / "manifest.json", work_root=base / "work",
+                            parallel_providers=sys.argv[3] == "True", timeout_sec=20)
+except KeyboardInterrupt:
+    sys.exit(130)
+finally:
+    assert all(signal.getsignal(sig) == handler for sig, handler in previous.items())
+"""
+        manifest = build_panel_manifest(
+            suite_path=DEFAULT_SUITE_SMOKE, subset="smoke-5", providers=["claude", "codex"],
+        )
+        manifest["runs"] = [r for r in manifest["runs"] if r["tool"] == "raw-svg"]
+        for parallel in (False, True):
+            for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+                with self.subTest(parallel=parallel, sig=sig), tempfile.TemporaryDirectory() as td:
+                    base = Path(td)
+                    path = base / "manifest.json"
+                    path.write_text(json.dumps(manifest))
+                    with subprocess.Popen(
+                        [sys.executable, "-c", driver, td, cli, str(parallel)],
+                        cwd=ROOT, start_new_session=True, stderr=subprocess.PIPE, text=True,
+                    ) as proc:
+                        try:
+                            deadline = time.monotonic() + 10
+                            expected = 2 if parallel else 1
+                            while time.monotonic() < deadline:
+                                markers = list(base.glob("*.pid"))
+                                if len(markers) == expected and all(p.read_text() for p in markers):
+                                    break
+                                if proc.poll() is not None:
+                                    self.fail(proc.stderr.read())
+                                time.sleep(0.02)
+                            else:
+                                self.fail("fake providers did not start")
+                            pids = [pid for p in markers for pid in (int(p.stem), int(p.read_text()))]
+                            os.killpg(proc.pid, sig)
+                            deadline = time.monotonic() + 1.5
+                            _, stderr = proc.communicate(timeout=1.5)
+                            self.assertEqual(proc.returncode, 128 + sig, stderr)
+                            for pid in pids:
+                                while True:
+                                    try:
+                                        os.kill(pid, 0)
+                                    except ProcessLookupError:
+                                        break
+                                    if time.monotonic() >= deadline:
+                                        self.fail(f"provider or helper {pid} survived {sig.name}")
+                                    time.sleep(0.02)
+                            self.assertEqual(len(list(base.glob("*.pid"))), expected)
+                            self.assertEqual(json.loads(path.read_text()), manifest)
+                            self.assertFalse(list((base / "transcripts").glob("*.json")))
+                        finally:
+                            if proc.poll() is None:
+                                proc.kill()
+                            for marker in base.glob("*.pid"):
+                                try:
+                                    os.killpg(int(marker.stem), signal.SIGKILL)
+                                except (ProcessLookupError, PermissionError):
+                                    pass
+
+    def test_panel_off_main_thread_and_cancelled_spawn(self) -> None:
+        from concurrent.futures import CancelledError, ThreadPoolExecutor
+        from runners import gate2_agent_panel as panel
+
+        arms = panel._LiveArms()
+        arms.cancel()
+        with mock.patch("subprocess.Popen") as popen, self.assertRaises(CancelledError):
+            arms.spawn(["fake"], ROOT, {})
+        popen.assert_not_called()
+        with tempfile.TemporaryDirectory() as td, ThreadPoolExecutor(max_workers=1) as pool:
+            path = Path(td) / "manifest.json"
+            manifest = build_panel_manifest(suite_path=DEFAULT_SUITE_SMOKE, subset="smoke-5")
+            manifest["runs"] = manifest["runs"][:1]
+            path.write_text(json.dumps(manifest))
+            with (
+                mock.patch.object(panel, "resolve_gate2_tool_bins", return_value={}),
+                mock.patch.object(panel, "_execute_one_panel_entry", return_value=None),
+                mock.patch("signal.signal") as register,
+            ):
+                self.assertEqual(pool.submit(run_panel_entries, manifest_path=path).result()["executed"], 1)
+                register.assert_not_called()
+
+    def test_arm_reaps_background_writers_before_copy(self) -> None:
+        from runners.gate2_agent_panel import execute_gate2_provider_run
+
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            cmd = [sys.executable, "-c", (
+                "import os, subprocess, sys; "
+                "assert os.getpid() == os.getpgrp(); "
+                "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(15)'], "
+                "stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); "
+                "open('pid', 'w').write(str(child.pid))"
+            )]
+            with mock.patch("runners.gate2_agent_panel.build_claude_cmd", return_value=cmd):
+                result = execute_gate2_provider_run(
+                    provider="claude", model="test", tool="raw-svg", workdir=base, meta_dir=base / "logs",
+                    task=json.loads(DEFAULT_SUITE_SMOKE.read_text())["tasks"][0],
+                    bins={"resvg_bin": "resvg"}, asset_names=[],
+                )
+            self.assertEqual(result["exit_code"], 0)
+            pid = int((base / "pid").read_text())
+            for _ in range(40):
+                try:
+                    os.kill(pid, 0)
+                except ProcessLookupError:
+                    break
+                time.sleep(0.05)
+            else:
+                self.fail("arm left a background writer alive")
+
+    def test_copy_pins_parent_and_reports_unlistable_directories(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            work, saved, outside = base / "work", base / "saved", base / "outside"
+            sub = work / "sub"
+            sub.mkdir(parents=True)
+            outside.mkdir()
+            (sub / "note").write_text("original")
+            (outside / "note").write_text("outside")
+            real_open = os.open
+
+            def swap_before_open(path, flags, **kwargs):
+                if Path(path).name == "note":
+                    sub.rename(work / "moved")
+                    sub.symlink_to(outside, target_is_directory=True)
+                return real_open(path, flags, **kwargs)
+
+            with mock.patch("os.open", side_effect=swap_before_open):
+                self.assertEqual(_copy_sandbox_outputs(work, saved), [])
+            self.assertEqual((saved / "sub/note").read_text(), "original")
+            with mock.patch("os.listdir", side_effect=PermissionError):
+                errors = _copy_sandbox_outputs(work, base / "unreadable")
+            self.assertIn("unreadable directory", errors[0])
+
+    def test_reparse_rejects_malformed_manifest_guardrails(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            path = base / "manifest.json"
+            manifest = build_panel_manifest(suite_path=DEFAULT_SUITE_SMOKE, subset="smoke-5")
+            rec = manifest["runs"][0]
+            manifest["runs"] = [rec]
+            rec.pop("sandbox_guardrail_errors")
+            rec.update(status="completed", degenerate=False)
+            path.write_text(json.dumps(manifest))
+            reparse_panel_entries(path)
+            self.assertFalse(json.loads(path.read_text())["runs"][0]["degenerate"])
+            for bad in ("oops", [1], {"a": 1}, None):
+                with self.subTest(bad=bad):
+                    rec.update(sandbox_guardrail_errors=bad, status="pending" if bad is None else "completed")
+                    path.write_text(json.dumps(manifest))
+                    reparse_panel_entries(path)
+                    for stored in (json.loads(path.read_text())["runs"][0],
+                                   json.loads((base / "transcripts" / f"{rec['run_key']}.json").read_text())):
+                        self.assertTrue(stored["degenerate"])
+                        self.assertFalse(stored["oracle_passed"])
+                        self.assertIn("rejected malformed manifest sandbox_guardrail_errors", stored["guardrail_errors"])
+
+    def test_reparse_corrupt_guardrail_log_fails_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            path = base / "manifest.json"
+            manifest = build_panel_manifest(suite_path=DEFAULT_SUITE_SMOKE, subset="smoke-5")
+            rec = manifest["runs"][0]
+            manifest["runs"] = [rec]
+            rec.update(status="completed", sandbox_guardrail_errors=[], guardrail_errors=[], degenerate=False)
+            key = rec["run_key"]
+            logs = base / "logs" / key
+            logs.mkdir(parents=True)
+            for data in (b"{", b"{}", b'[1]', b"\xff"):
+                with self.subTest(data=data), mock.patch(
+                    "runners.gate2_agent_panel._grade_gate2_artifact", return_value=(True, {"svg_ok": True}),
+                ):
+                    rec["status"] = "pending" if data == b"{" else "completed"
+                    path.write_text(json.dumps(manifest))
+                    (logs / "sandbox_guardrails.json").write_bytes(data)
+                    reparse_panel_entries(path)
+                    for stored in (json.loads(path.read_text())["runs"][0],
+                                   json.loads((base / "transcripts" / f"{key}.json").read_text())):
+                        self.assertTrue(stored["degenerate"])
+                        self.assertFalse(stored["oracle_passed"])
+                        self.assertIn("rejected malformed sandbox_guardrails.json", stored["guardrail_errors"])
+
+    def test_os_sandbox_isolation_and_staging_validation(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             td_p = Path(td).resolve()
             repo_marker = td_p / "repo_dir"
@@ -1815,6 +2173,8 @@ print(json.dumps({{"type": "result", "num_turns": 1, "is_error": False}}))
                         codex_sandbox="workspace-write",
                     )
                     self.assertEqual(eres["exit_code"], 0, msg=f"{prov}: {meta_p.joinpath('stderr.log').read_text()}")
+                    if prov == "codex" and sys.platform == "darwin":
+                        self.assertEqual(eres["command"].count("--ephemeral"), 1)
                     prompt_txt = (meta_p / "prompt.txt").read_text(encoding="utf-8")
                     self.assertNotIn(str(BENCH_ROOT.parent), prompt_txt)
                     self.assertIn(str(runtime_dir / "fonts"), prompt_txt)

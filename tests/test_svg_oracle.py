@@ -551,9 +551,56 @@ class SvgOracleTests(unittest.TestCase):
     # Live tool-agnostic integration: d2, Graphviz dot, all 5 sculta-2d packs
     # ------------------------------------------------------------------
 
+    def _require_tool(self, tool: str) -> None:
+        if shutil.which(tool) is None:
+            message = f"{tool} binary not found in PATH"
+            if os.environ.get("SCULTA_BENCH_REQUIRE_TOOLS") == "1":
+                self.fail(f"SCULTA_BENCH_REQUIRE_TOOLS=1 but {message}")
+            self.skipTest(message)
+
+    def test_baseline_tools_required_in_ci(self) -> None:
+        with mock.patch("shutil.which", return_value=None):
+            for tool in ("d2", "dot"):
+                with self.subTest(tool=tool):
+                    with mock.patch.dict(os.environ, SCULTA_BENCH_REQUIRE_TOOLS="1"):
+                        with self.assertRaisesRegex(AssertionError, tool):
+                            self._require_tool(tool)
+                    with mock.patch.dict(os.environ, SCULTA_BENCH_REQUIRE_TOOLS="0"):
+                        with self.assertRaises(unittest.SkipTest):
+                            self._require_tool(tool)
+
+    def test_gate2_d2_bundled_fonts_with_and_without_data_attributes(self) -> None:
+        import xml.etree.ElementTree as ET
+
+        self._require_tool("d2")
+        suite = json.loads((BENCH_ROOT / "suites/gate2_2d_25.json").read_text(encoding="utf-8"))
+        tasks = [t for t in suite["tasks"] if t["d2_fixture"]]
+        self.assertEqual(len(tasks), 16)
+        for task in tasks:
+            svg = self.tmp / f"{task['id']}.svg"
+            subprocess.run(
+                ["d2", str(BENCH_ROOT / task["d2_fixture"]), str(svg)],
+                check=True, capture_output=True,
+            )
+            for stripped in (False, True):
+                with self.subTest(task=task["id"], stripped=stripped):
+                    if stripped:
+                        tree = ET.parse(svg)
+                        for elem in tree.iter():
+                            for attr in list(elem.attrib):
+                                if attr.startswith("data-"):
+                                    del elem.attrib[attr]
+                        tree.write(svg, encoding="utf-8")
+                    verdict = grade_svg(
+                        svg, pack=task["pack"], required_terms=task["required_terms"],
+                        min_font_px=task["min_font_px"], skip_system_fonts=True,
+                        **task["oracle_opts"],
+                    )
+                    self.assertEqual(verdict["errors"], [])
+                    self.assertTrue(verdict["ok"])
+
     def test_live_d2_svg_passes(self) -> None:
-        if shutil.which("d2") is None:
-            self.skipTest("d2 binary not found in PATH")
+        self._require_tool("d2")
         d2_src = self.tmp / "arch.d2"
         d2_svg = self.tmp / "arch_d2.svg"
         d2_src.write_text(
@@ -582,8 +629,7 @@ class SvgOracleTests(unittest.TestCase):
         self.assertGreaterEqual(verdict["metrics"]["peer_box_count"], 3)
 
     def test_live_graphviz_dot_svg_passes(self) -> None:
-        if shutil.which("dot") is None:
-            self.skipTest("dot binary not found in PATH")
+        self._require_tool("dot")
         dot_src = self.tmp / "graph.dot"
         dot_svg = self.tmp / "graph_dot.svg"
         dot_src.write_text(
@@ -1570,8 +1616,7 @@ class SvgOracleTests(unittest.TestCase):
                     self.assertTrue(verdict["ok"], f"{pack}/{theme} failed: {verdict['errors']}")
 
     def test_live_d2_person_c4_dashed_fan_and_dark_https_tp(self) -> None:
-        if shutil.which("d2") is None:
-            self.skipTest("d2 binary not found in PATH")
+        self._require_tool("d2")
 
         clean_cases = [
             ("person_t0", "a: Alpha {shape: person}\nb: Beta\na -> b\n", "0", "figure", {}),
@@ -1626,8 +1671,7 @@ class SvgOracleTests(unittest.TestCase):
         self.assertAlmostEqual(c_errs[0]["measured"], 3.77, delta=0.15)
 
     def test_live_dot_clusters_and_dashed_edges(self) -> None:
-        if shutil.which("dot") is None:
-            self.skipTest("dot binary not found in PATH")
+        self._require_tool("dot")
         dot_src = self.tmp / "cluster.dot"
         dot_svg = self.tmp / "cluster.svg"
         dot_src.write_text(
@@ -1916,8 +1960,7 @@ class SvgOracleTests(unittest.TestCase):
         self.assertIn("NODE_OVERLAP", {e["code"] for e in v_sgd["errors"]})
 
     def test_r2_r1_p1_1_live_d2_compound_shapes_and_theme300_matrix(self) -> None:
-        if shutil.which("d2") is None:
-            self.skipTest("d2 binary not found in PATH")
+        self._require_tool("d2")
 
         clean_cases = [
             ("page_t0", "a: Page {shape: page}\n", "0", "figure"),
@@ -2336,8 +2379,7 @@ class SvgOracleTests(unittest.TestCase):
         self.assertIn("TEXT_ON_LINE", {e["code"] for e in v_dup["errors"]})
 
     def test_d011_live_dot_fig05_free_body_zero_false_positive_text_on_line(self) -> None:
-        if shutil.which("dot") is None:
-            self.skipTest("dot binary not found in PATH")
+        self._require_tool("dot")
         dot_src = BENCH_ROOT / "fixtures" / "gate2" / "dot" / "fig_05_free_body_diagram.dot"
         self.assertTrue(dot_src.is_file(), f"Missing fixture: {dot_src}")
         dot_svg = self.tmp / "fig_05_free_body_diagram.svg"

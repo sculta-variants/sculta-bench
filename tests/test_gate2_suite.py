@@ -491,6 +491,37 @@ class Gate2SuiteTests(unittest.TestCase):
             f"build_fixtures.py --check failed (rc={proc.returncode}):\n{proc.stdout}\n{proc.stderr}",
         )
 
+    def test_build_fixtures_relative_parent_path(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            script = root / "fixtures/gate2/build_fixtures.py"
+            cwd = script.parent / "d2"
+            cwd.mkdir(parents=True)
+            shutil.copyfile(BUILD_FIXTURES_PATH, script)
+            for args in ([], ["--check"]):
+                result = subprocess.run(
+                    [sys.executable, "../build_fixtures.py", *args], cwd=cwd, capture_output=True, text=True,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual((root / "suites" / SUITE_25_PATH.name).read_bytes(), SUITE_25_PATH.read_bytes())
+
+    def test_build_fixtures_check_rejects_symlinked_outputs(self) -> None:
+        for rel in ("fixtures", "fixtures/gate2", "fixtures/gate2/d2", "suites",
+                    "suites/gate2_2d_25.json", "fixtures/gate2/d2/fig_03_optical_ray_path.d2"):
+            with self.subTest(rel=rel), tempfile.TemporaryDirectory() as td:
+                base = Path(td)
+                shutil.copytree(ROOT / "fixtures/gate2", base / "fixtures/gate2")
+                shutil.copytree(ROOT / "suites", base / "suites")
+                target = base / rel
+                moved = target.rename(base / "moved")
+                target.symlink_to(moved, target_is_directory=moved.is_dir())
+                proc = subprocess.run(
+                    [sys.executable, str(base / "fixtures/gate2/build_fixtures.py"), "--check"],
+                    capture_output=True, text=True,
+                )
+                self.assertEqual(proc.returncode, 1, proc.stderr)
+                self.assertIn("symlink", proc.stderr)
+
     def test_build_fixtures_check_negative_mutations(self) -> None:
         def _run_mutated_check(mutate_fn) -> subprocess.CompletedProcess[str]:
             with tempfile.TemporaryDirectory(prefix="sculta_bf_neg_") as tmpdir:
@@ -770,6 +801,58 @@ class Gate2BenchUnitTests(unittest.TestCase):
                 mutate(bad)
                 with self.assertRaises(ValueError):
                     _validate_task_oracle_options(bad)
+
+    def test_bench_cancellation_reaps_timed_process_group(self) -> None:
+        # Signal an isolated runner while it is waiting on /usr/bin/time.
+        for sig in (signal.SIGTERM, signal.SIGINT):
+            with self.subTest(sig=sig), tempfile.TemporaryDirectory() as td:
+                marker = Path(td) / "pid"
+                child = (
+                    "import os, sys, time; "
+                    f"open({str(marker)!r}, 'w').write(str(os.getpid())); "
+                    f"os.kill(int(sys.argv[1]), {int(sig)}); time.sleep(15)"
+                )
+                runner = (
+                    "import os, sys\n"
+                    "from runners import gate2_bench as bench\n"
+                    "def probe(**kwargs):\n"
+                    f"    bench.run_timed_rss([sys.executable, '-c', {child!r}, str(os.getpid())])\n"
+                    "bench.collect_tool_versions = probe\n"
+                    "try: bench.main(['--sculta-bin', sys.executable])\n"
+                    "except KeyboardInterrupt: sys.exit(130)\n"
+                )
+                proc = subprocess.run([sys.executable, "-c", runner], cwd=ROOT, timeout=10, capture_output=True)
+                self.assertEqual(proc.returncode, 143 if sig == signal.SIGTERM else 130, proc.stderr)
+                pid = int(marker.read_text())
+                for _ in range(40):
+                    try:
+                        os.kill(pid, 0)
+                    except ProcessLookupError:
+                        break
+                    time.sleep(0.05)
+                else:
+                    self.fail(f"measured process {pid} survived {sig.name}")
+
+    def test_capture_timeout_after_leader_exits(self) -> None:
+        from runners.gate2_bench import _run_captured
+
+        script = (
+            "import subprocess, sys; print('partial', flush=True); "
+            "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(6)'], start_new_session=True)"
+        )
+        with mock.patch("os.killpg", side_effect=PermissionError), self.assertRaises(subprocess.TimeoutExpired) as cm:
+            _run_captured([sys.executable, "-c", script], timeout=2, env=None)
+        self.assertEqual(cm.exception.stdout, b"partial\n")
+
+    def test_mcp_reaps_leader_even_when_killpg_fails(self) -> None:
+        from runners.gate2_bench import McpClient
+
+        for exc in (PermissionError, ProcessLookupError):
+            with self.subTest(exc=exc), mock.patch("os.killpg", side_effect=exc):
+                client = object.__new__(McpClient)
+                client.proc = mock.Mock()
+                client._force_kill()
+                client.proc.wait.assert_called_once_with(timeout=3)
 
     def test_run_timed_rss_kills_process_group_on_timeout(self) -> None:
         with tempfile.TemporaryDirectory(prefix="sculta_pgkill_") as tmpdir:

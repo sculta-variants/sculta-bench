@@ -12,8 +12,8 @@ mlp: Feed-Forward MLP (SwiGLU 4x)
 ln2: LayerNorm 2 (final norm)
 logits: "Output Logits [B, T, vocab]"
 
-embed -> ln1: tokens
-ln1 -> attn: QKV
-attn -> mlp: resid + attn
-mlp -> ln2: resid + mlp
-ln2 -> logits: LM head
+embed -> ln1: tokens {style.bold: true}
+ln1 -> attn: QKV {style.bold: true}
+attn -> mlp: resid + attn {style.bold: true}
+mlp -> ln2: resid + mlp {style.bold: true}
+ln2 -> logits: LM head {style.bold: true}

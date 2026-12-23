@@ -210,6 +210,32 @@ def build_dot_env(tmp_dir: Path, fonts_dir: Path) -> dict[str, str]:
     }
 
 
+def _kill_process_group(proc: subprocess.Popen) -> None:
+    # The leader may already have exited while helpers still own the pipes.
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+
+
+def _run_captured(
+    cmd: list[str], *, timeout: float, env: dict[str, str] | None, stdin: str | None = None,
+) -> subprocess.CompletedProcess[str]:
+    with subprocess.Popen(
+        cmd, start_new_session=True, env=env, text=True,
+        stdin=subprocess.PIPE if stdin is not None else None,
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    ) as proc:
+        try:
+            stdout, stderr = proc.communicate(input=stdin, timeout=timeout)
+        except BaseException:
+            # Includes TimeoutExpired, KeyboardInterrupt and SIGTERM's SystemExit.
+            # Popen.__exit__ closes the pipes and waits for the group leader.
+            _kill_process_group(proc)
+            raise
+        return subprocess.CompletedProcess(cmd, proc.returncode, stdout, stderr)
+
+
 def run_timed_rss(
     cmd: list[str],
     *,
@@ -227,23 +253,8 @@ def run_timed_rss(
         wrapped = cmd
 
     t0 = time.perf_counter()
-    proc = subprocess.Popen(
-        wrapped,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-        env=env,
-        start_new_session=True,
-    )
-    try:
-        stdout, stderr = proc.communicate(timeout=timeout)
-    except subprocess.TimeoutExpired:
-        try:
-            os.killpg(proc.pid, signal.SIGKILL)
-        except (ProcessLookupError, PermissionError):
-            pass
-        proc.communicate()
-        raise
+    proc = _run_captured(wrapped, timeout=timeout, env=env)
+    stdout, stderr = proc.stdout, proc.stderr
     elapsed_ms = (time.perf_counter() - t0) * 1000.0
 
     rss_mb = 0.0
@@ -266,14 +277,7 @@ def _probe_cmd_version(
     env: dict[str, str] | None = None,
 ) -> str | None:
     try:
-        proc = subprocess.run(
-            cmd,
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=10.0,
-            env=env,
-        )
+        proc = _run_captured(cmd, timeout=10.0, env=env)
     except (FileNotFoundError, OSError, subprocess.TimeoutExpired):
         return None
     streams = (proc.stderr, proc.stdout) if prefer_stderr else (proc.stdout, proc.stderr)
@@ -287,14 +291,8 @@ def _probe_cmd_version(
 
 def _probe_dot_resolved_font(dot_env: dict[str, str]) -> str | None:
     try:
-        proc = subprocess.run(
-            ["dot", "-v", "-Tsvg"],
-            input=_DOT_FONT_PROBE_GRAPH,
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=10.0,
-            env=dot_env,
+        proc = _run_captured(
+            ["dot", "-v", "-Tsvg"], stdin=_DOT_FONT_PROBE_GRAPH, timeout=10.0, env=dot_env,
         )
     except (FileNotFoundError, OSError, subprocess.TimeoutExpired):
         return None
@@ -389,6 +387,7 @@ class McpClient:
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=self._stderr_file,
+                start_new_session=True,
                 bufsize=0,
             )
         except OSError:
@@ -416,9 +415,8 @@ class McpClient:
 
     def _force_kill(self) -> None:
         try:
-            if self.proc.poll() is None:
-                self.proc.kill()
-                self.proc.wait(timeout=3)
+            _kill_process_group(self.proc)
+            self.proc.wait(timeout=3)
         except (OSError, subprocess.TimeoutExpired):
             pass
 
@@ -506,11 +504,10 @@ class McpClient:
         try:
             self.proc.wait(timeout=5)
         except subprocess.TimeoutExpired:
-            try:
-                self.proc.terminate()
-                self.proc.wait(timeout=3)
-            except (OSError, subprocess.TimeoutExpired):
-                self._force_kill()
+            pass
+        finally:
+            # Also reap helpers if the server exited normally after stdin EOF.
+            self._force_kill()
         try:
             if self.proc.stdout and not self.proc.stdout.closed:
                 self.proc.stdout.close()
@@ -1446,11 +1443,6 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
 
-    tool_versions = collect_tool_versions(sculta_bin=sculta_bin, fonts_dir=resolved_fonts_dir)
-    disk_mb = collect_disk_mb(sculta_bin)
-    task_results: list[dict[str, Any]] = []
-    resvg_font_args = svg_oracle._build_font_args(resolved_fonts_dir, _font_hash)
-
     prev_sigterm = None
     sigterm_installed = False
     try:
@@ -1466,6 +1458,10 @@ def main(argv: list[str] | None = None) -> int:
 
     mcp: McpClient | None = None
     try:
+        tool_versions = collect_tool_versions(sculta_bin=sculta_bin, fonts_dir=resolved_fonts_dir)
+        disk_mb = collect_disk_mb(sculta_bin)
+        task_results: list[dict[str, Any]] = []
+        resvg_font_args = svg_oracle._build_font_args(resolved_fonts_dir, _font_hash)
         with tempfile.TemporaryDirectory(prefix="sculta_gate2_run_") as tmpdir:
             work = Path(tmpdir)
             dot_env = build_dot_env(work, resolved_fonts_dir)
@@ -2017,6 +2013,8 @@ def main(argv: list[str] | None = None) -> int:
                     )
             finally:
                 if mcp is not None:
+                    if isinstance(sys.exception(), (KeyboardInterrupt, SystemExit)):
+                        mcp._force_kill()
                     mcp.close()
     except (WarmupFailedError, ScultaCrashError) as exc:
         print(f"Error: {exc}", file=sys.stderr)

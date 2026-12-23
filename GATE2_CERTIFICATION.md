@@ -35,6 +35,26 @@ Measured locally with zero LLM calls via `runners/gate2_bench.py`:
 `stratified-10` selects 2 tasks per pack across all 5 packs, covers all 3 themes (`clean-light`, `blueprint`, `clean-dark`), and explicitly includes `cad_03_exploded_3d_proj` (the sandboxed `import_proj()` 3D asset bridge):
 `fig_01_memory_hierarchy`, `fig_04_neural_transformer_block`, `arch_01_multiregion_vpc`, `arch_04_microservice_mesh`, `plan_01_two_bed_apartment`, `plan_04_conference_booth`, `cad_01_mounting_bracket`, `cad_03_exploded_3d_proj`, `wire_03_mobile_checkout`, `wire_04_observability_dashboard`.
 
+Every `cad_03_exploded_3d_proj` arm receives the same three declared inputs in `work/assets/`. They are the source model `part_bracket_3d.sculta`, the projection `part_bracket_ortho.svg`, and its sidecar `part_bracket_ortho.svg.sculta-meta.json`. The driver excludes this staged input directory when collecting outputs.
+
+### Provider state and isolation
+
+Keep the work root outside the checkout. On macOS, Seatbelt denies reads and writes to the following history stores, including database sidecars.
+
+| Provider | State roots | Denied stores |
+| --- | --- | --- |
+| Claude | `~/.claude` and `CLAUDE_CONFIG_DIR` | Entries under `projects/` whose names contain `sculta-variants` or the resolved checkout slug, including submodules |
+| Codex | `~/.codex` and `CODEX_HOME` | `sessions/`, `archived_sessions/`, `thread_history*`, `state*`, `logs*`, `memories*`, `history.jsonl*` and `session_index.jsonl*` |
+| Antigravity | `~/.gemini/antigravity-cli` and `~/.gemini/antigravity` | `brain/`, `conversations/` and `conversation_summaries.db*` |
+
+Seatbelt also blocks removal or renaming of each state root, Claude’s `projects/` directory and `~/.gemini`. Paths containing double quotes are rejected. Codex arms use `--ephemeral`. Claude can create a session for the temporary working directory.
+
+On Linux, bubblewrap gives each arm a writable temporary home, a private `TMPDIR` at `/var/tmp` and a device filesystem. It mounts existing CLI state directories read-write when they do not overlap a denied tree. Missing or excluded state directories start empty. The repository, fixtures, other arms and panel logs remain masked.
+
+**Provider state is shared.** The macOS rules cover the listed paths only. Other projects, caches, copies in external stores and Linux provider history may still contain benchmark material. Use a dedicated clean account for certification when that is possible.
+
+Interrupting a panel run with Ctrl-C, `SIGTERM` or `SIGHUP` stops active provider process groups and leaves interrupted arms available for retry. A helper that starts a separate session can outlive its provider group.
+
 ## 2. Quota & Binary Pre-Flight
 
 Always run inside the pinned Nix devShell with `--no-write-lock-file` (never `bash -lc`):
@@ -228,6 +248,7 @@ echo "score_exit=$rc"
   cd /path/to/sculta-variants/sculta-bench
   python3 runners/gate2_agent_panel.py reparse --manifest runs/gate2_panel_s10_flagship/manifest.json'
   ```
+- **Output violations persist across reparses.** Submit ordinary single-link files. Even a convenience symlink such as `final.svg` pointing to `output.svg` makes the arm degenerate and prevents an oracle pass. The driver also rejects hardlinks, special files and unreadable directories. A malformed `logs/<run_key>/sandbox_guardrails.json` or manifest `sandbox_guardrail_errors` field counts as a violation. Both must be lists of strings when present. If `reparse` finds a violation in saved artifacts, removing the offending file and reparsing again preserves the violation. Only a clean `run --force` for the affected arm clears it.
 - **Export scrubbed human review bundle without calling judges** — **share ONLY `blind/public/`** (`blind_manifest.json`, `review_sheet.html`, and `packages/pkg_<12digits>/candidate_<L>.png`). Private files stay isolated in `blind/private/` (`blind_key.json`, `blind_results.json`, mode `0600`) and are never distributed to reviewers:
   ```bash
   nix develop --no-write-lock-file --command bash -c 'set -euo pipefail
