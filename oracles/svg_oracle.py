@@ -45,6 +45,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import unicodedata
 import xml.etree.ElementTree as ET
 import zlib
 from collections import deque
@@ -391,6 +392,7 @@ class PathItem:
     is_backdrop: bool = False
     is_label_pill: bool = False
     is_internal_divider: bool = False
+    internal_divider_subpaths: set[int] = field(default_factory=set)
 
     @property
     def has_closed_area(self) -> bool:
@@ -1204,14 +1206,20 @@ def _segment_to_bbox_dist(
     return min(d_corners, d_ends)
 
 
-def _point_to_path_boundary_dist(p: tuple[float, float], path: PathItem) -> float:
+def _point_to_subpath_dist(p: tuple[float, float], sp: Subpath) -> float:
     best = float("inf")
-    for sp in path.subpaths:
-        for a, b in sp.segments:
-            d = _point_to_segment_dist(p, a, b)
-            if d < best:
-                best = d
+    for a, b in sp.segments:
+        d = _point_to_segment_dist(p, a, b)
+        if d < best:
+            best = d
     return best
+
+
+def _point_to_path_boundary_dist(p: tuple[float, float], path: PathItem) -> float:
+    return min(
+        (_point_to_subpath_dist(p, sp) for sp in path.subpaths),
+        default=float("inf"),
+    )
 
 
 def _segments_intersect(
@@ -2226,6 +2234,7 @@ def _instrument_and_extract(
                 chunks = _extract_text_chunks_and_runs(
                     elem, elem_matrix, elem_opacity, next_inherited
                 )
+                chunk_layout = _text_chunk_layout(elem)
                 all_runs = [r for ch in chunks for r in ch["runs"] if r["text"].strip()]
                 font_scale = _matrix_font_height_scale(elem_matrix)
                 min_fs = min((r["font_px"] for r in all_runs), default=12.0 * font_scale)
@@ -2242,6 +2251,7 @@ def _instrument_and_extract(
                         "text_elem": elem,
                         "text": text_content,
                         "chunks": chunks,
+                        "chunk_layout": chunk_layout,
                         "min_font_px": min_fs,
                         "effective_font_px": eff_fs,
                         "is_bold": any(r["is_bold"] for r in all_runs),
@@ -2271,6 +2281,352 @@ def _instrument_and_extract(
     return raw_paths, raw_texts
 
 
+_TEXT_ANCHOR_FRACTION = {"start": 0.0, "middle": 0.5, "end": 1.0}
+
+
+def _first_length_token(raw: str | None) -> float | None:
+    """First numeric token of an SVG coordinate list (`x="10 20"` -> 10.0)."""
+    if raw is None:
+        return None
+    toks = raw.replace(",", " ").split()
+    if not toks:
+        return None
+    try:
+        val = float(toks[0])
+    except ValueError:
+        return None
+    return val if math.isfinite(val) else None
+
+
+def _float_tokens(raw: str | None) -> list[float]:
+    out: list[float] = []
+    for tok in (raw or "").replace(",", " ").split():
+        try:
+            val = float(tok)
+        except ValueError:
+            val = 0.0
+        out.append(val if math.isfinite(val) else 0.0)
+    return out
+
+
+def _text_chunk_layout(text_elem: ET.Element) -> list[dict[str, Any]]:
+    """Ordered addressable-character layout of every direct `<tspan>` chunk (blank chunks included).
+
+    Characters of the `<text>` element's own leading text and inter-chunk tails are addressable for
+    `dx`/`dy` list indexing, so each chunk's `char_start` counts them even though they carry no run.
+    """
+    layout: list[dict[str, Any]] = []
+    cursor = len(text_elem.text or "")
+    inherited_anchor = (text_elem.attrib.get("text-anchor") or "").strip()
+    for idx, node in enumerate(ch for ch in text_elem if _local_name(ch.tag) == "tspan"):
+        n_chars = len("".join(node.itertext()))
+        smap = _parse_style_attr(node.attrib.get("style"))
+        anchor = (_get_attr(node, "text-anchor", smap) or inherited_anchor or "start").strip().lower()
+        layout.append(
+            {
+                "chunk_index": idx,
+                "node": node,
+                "char_start": cursor,
+                "n_chars": n_chars,
+                "abs_x": _first_length_token(node.attrib.get("x")),
+                "abs_y": _first_length_token(node.attrib.get("y")),
+                "anchor": anchor,
+            }
+        )
+        cursor += n_chars + len(node.tail or "")
+    return layout
+
+
+class TextMeasurementError(RuntimeError):
+    """A text cursor could not be measured, so no verdict on the drawing would be trustworthy."""
+
+
+def _chunk_dx(text_elem: ET.Element, info: dict[str, Any]) -> tuple[float, list[float]]:
+    """A chunk's leading `dx` and the `dx` values of its remaining characters."""
+    lo, hi = info["char_start"], info["char_start"] + info["n_chars"]
+    own = _float_tokens(text_elem.attrib.get("dx"))[lo:hi]
+    return (own[0], own[1:]) if own else (0.0, [])
+
+
+def _advance_is_exact(text_elem: ET.Element, info: dict[str, Any]) -> bool:
+    """True when `origin + leading dx + (1 - anchor) * advance` reproduces resvg's cursor.
+
+    resvg folds an inner `dx` into the preceding glyph's advance and clamps that advance at zero, while
+    anchoring on the unclamped extent. A negative inner `dx`, or any inner `dx` on reordered or vertical
+    text, therefore has no closed form and needs an original-context probe.
+    """
+    inner = [v for v in _chunk_dx(text_elem, info)[1] if v != 0.0]
+    if not inner:
+        return True
+    if any(v < 0.0 for v in inner):
+        return False
+    if (text_elem.attrib.get("writing-mode") or "").strip().lower() not in ("", "lr", "lr-tb", "horizontal-tb"):
+        return False
+    return not any(
+        unicodedata.bidirectional(ch) in ("R", "AL", "RLE", "RLO", "RLI")
+        for ch in "".join(info["node"].itertext())
+    )
+
+
+def _resolve_text_chunk_origins(
+    text_elem: ET.Element,
+    layout: list[dict[str, Any]],
+    advances: dict[int, float],
+    cursors: dict[int, float] | None = None,
+) -> dict[int, tuple[float, float]]:
+    """Resolves each chunk's local text-cursor origin before its own `dx`/`dy` are applied.
+
+    Each axis is carried independently: an absolute `x`/`y` on the chunk resets that axis; a missing
+    axis continues from the preceding chunk's cursor. Y: previous origin plus every relative `dy`
+    already consumed. X: an exact original-context cursor (``cursors``, measured by resvg itself) wins;
+    otherwise previous origin plus the chunk's leading `dx` (never scaled by the anchor) plus its
+    ``advances`` entry (positive inner `dx` included) scaled by ``1 - anchor fraction``. Each list
+    offset is consumed exactly once, by the chunk that owns the character.
+
+    Raises `TextMeasurementError` when a chunk continues in X from a cursor that was not measured.
+    """
+    cursors = cursors or {}
+    dy_tokens = _float_tokens(text_elem.attrib.get("dy"))
+    cur_x = _first_length_token(text_elem.attrib.get("x")) or 0.0
+    cur_y = _first_length_token(text_elem.attrib.get("y")) or 0.0
+    origins: dict[int, tuple[float, float]] = {}
+    for pos, info in enumerate(layout):
+        if info["abs_x"] is not None:
+            cur_x = info["abs_x"]
+        if info["abs_y"] is not None:
+            cur_y = info["abs_y"]
+        c_idx = info["chunk_index"]
+        origins[c_idx] = (cur_x, cur_y)
+        lo, hi = info["char_start"], info["char_start"] + info["n_chars"]
+        cur_y += sum(dy_tokens[lo:hi])
+        if pos + 1 >= len(layout) or layout[pos + 1]["abs_x"] is not None:
+            continue  # nothing continues from this chunk's horizontal cursor
+        exact = cursors.get(c_idx)
+        if exact is not None and math.isfinite(exact):
+            cur_x = exact
+            continue
+        advance = advances.get(c_idx)
+        if advance is None or not math.isfinite(advance) or not _advance_is_exact(text_elem, info):
+            snippet = "".join(info["node"].itertext()).strip()[:40]
+            raise TextMeasurementError(
+                f"Cannot measure the text cursor after chunk {c_idx} (`{snippet}`): "
+                + (
+                    "its per-character `dx` needs an original-context probe that is unavailable "
+                    f"(limit {CURSOR_PROBE_MAX} per drawing)."
+                    if advance is not None and math.isfinite(advance)
+                    else "resvg returned no advance for it."
+                )
+            )
+        frac = _TEXT_ANCHOR_FRACTION.get(info["anchor"], 0.0)
+        # The leading displacement moves the cursor 1:1; only the advance is shifted by the anchor.
+        cur_x += _chunk_dx(text_elem, info)[0] + advance * (1.0 - frac)
+    return origins
+
+
+def _styled_run_tspan(parent: ET.Element, run: dict[str, Any], ns: str) -> ET.Element:
+    node = ET.SubElement(parent, f"{{{ns}}}tspan")
+    for ak, av in run["node"].attrib.items():
+        if ak not in ("id", "x", "y", "dx", "dy", "text-anchor", "rotate"):
+            node.set(ak, av)
+    node.text = run["text"]
+    return node
+
+
+def _chunk_style_runs(chunk_node: ET.Element) -> list[dict[str, Any]]:
+    """Every styled run of a chunk in document order, whitespace-only runs included."""
+    runs: list[dict[str, Any]] = []
+
+    def _walk(node: ET.Element) -> None:
+        if node.text:
+            runs.append({"node": node, "text": node.text})
+        for sub in node:
+            _walk(sub)
+            if sub.tail:
+                runs.append({"node": node, "text": sub.tail})
+
+    _walk(chunk_node)
+    return runs
+
+
+# Cursor probes: a sentinel chunk pushed this far right is always the rightmost ink.
+CURSOR_PROBE_SHIFT_PX = 10000.0
+# Original-context probes copy every earlier chunk, so their number per drawing is capped.
+CURSOR_PROBE_MAX = 512
+# Styled-advance probes hold one chunk each: deduplicated, batched, and bounded separately.
+ADVANCE_PROBE_BATCH = 2048
+ADVANCE_PROBE_MAX = 32768
+_PROBE_STRIP_ATTRS = (
+    "id", "transform", "clip-path", "mask", "filter", "opacity", "{http://www.w3.org/XML/1998/namespace}space"
+)
+_PROBE_POSITION_ATTRS = ("x", "y", "dx", "dy", "rotate", "text-anchor")
+# Paint never changes an advance; dropping it keeps hidden runs measurable and widens deduplication.
+_PROBE_PAINT_ATTRS = (
+    "fill", "fill-opacity", "fill-rule", "stroke", "stroke-width", "stroke-opacity", "stroke-linecap",
+    "stroke-linejoin", "stroke-miterlimit", "stroke-dasharray", "stroke-dashoffset", "paint-order",
+    "opacity", "visibility", "text-decoration",
+)
+
+
+def _query_text_probes(root: ET.Element, font_args: list[str], tmp: Path, name: str) -> dict[str, BBox]:
+    """Text bboxes by id for a probe document; a failed query raises `TextMeasurementError`.
+
+    A document in which no text renders is a valid empty result, not a failure: callers decide whether
+    the missing boxes were needed.
+    """
+    probe_path = tmp / f"{name}.svg"
+    ET.ElementTree(root).write(probe_path, encoding="unicode")
+    proc = _run_subprocess(["resvg", "--quiet", "--query-all", *font_args, str(probe_path)])
+    if proc.returncode != 0:
+        if "no valid ID" in proc.stderr:
+            return {}
+        raise TextMeasurementError(
+            f"resvg text query `{name}` failed (exit {proc.returncode}): {proc.stderr.strip()}"
+        )
+    return _parse_query_all(proc.stdout)
+
+
+def _measure_chunk_advances(
+    raw_texts: list[dict],
+    font_args: list[str],
+    tmp: Path,
+) -> tuple[dict[tuple[int, int], float], dict[tuple[int, int], float]]:
+    """Measures the horizontal cursor after every chunk followed by an X-less (Y-only) chunk.
+
+    Returns ``(advances, cursors)``, both keyed by ``(text index, chunk index)``:
+
+    * ``advances`` - styled advance of EVERY such chunk from a zero-origin, start-anchored copy
+      (whitespace kept, leading `dx` dropped, positive inner `dx` kept) followed by the sentinel.
+      Identical chunks share one probe; probes are batched.
+    * ``cursors`` - exact local cursor X from an original-context probe, for the first
+      ``CURSOR_PROBE_MAX`` such chunks: a copy of the `<text>` truncated after the chunk (all earlier
+      chunks, `dx`/`dy` lists and anchors intact) followed by the sentinel.
+
+    The sentinel is a start-anchored chunk displaced by ``CURSOR_PROBE_SHIFT_PX``. Its right edge minus
+    that of a standalone displaced sentinel is the cursor, even when no glyph bbox edge coincides with
+    it. A probe without a usable sentinel is left out of its map; a failed query raises
+    `TextMeasurementError`.
+    """
+    SVG_NS = "http://www.w3.org/2000/svg"
+    shift = f"{CURSOR_PROBE_SHIFT_PX:g}"
+
+    def _text_level_attrs(text_elem: ET.Element) -> dict[str, str]:
+        skip = _PROBE_STRIP_ATTRS + _PROBE_POSITION_ATTRS + _PROBE_PAINT_ATTRS
+        return {ak: av for ak, av in text_elem.attrib.items() if ak not in skip}
+
+    def _add_sentinel(parent: ET.Element, style_node: ET.Element, pos: dict[str, str]) -> None:
+        chunk = ET.SubElement(
+            parent,
+            f"{{{SVG_NS}}}tspan",
+            {**pos, "text-anchor": "start", "dx": shift, "rotate": "0"},
+        )
+        run = _styled_run_tspan(chunk, {"node": style_node, "text": "H"}, SVG_NS)
+        for ak in _PROBE_PAINT_ATTRS:
+            run.attrib.pop(ak, None)
+        run.set("fill", "#000000")
+        run.set("visibility", "visible")
+
+    adv_ids: dict[bytes, str] = {}
+    adv_pairs: list[tuple[ET.Element, ET.Element]] = []
+    ctx_probe = ET.Element(f"{{{SVG_NS}}}svg", {"width": "10", "height": "10"})
+    ctx_keys: list[tuple[int, int]] = []
+    wanted: list[tuple[tuple[int, int], str]] = []
+    for t_idx, rt in enumerate(raw_texts):
+        layout = rt.get("chunk_layout") or []
+        text_elem: ET.Element = rt["text_elem"]
+        for pos, (prev, nxt) in enumerate(zip(layout, layout[1:])):
+            if nxt["abs_x"] is not None:
+                continue
+            key = (t_idx, prev["chunk_index"])
+            runs = _chunk_style_runs(prev["node"])
+            nxt_runs = [r for r in _chunk_style_runs(nxt["node"]) if r["text"]]
+            sen_style = (nxt_runs[0] if nxt_runs else (runs[-1] if runs else {"node": text_elem}))["node"]
+            text_attrs = _text_level_attrs(text_elem)
+
+            # (a) Styled advance: zero-origin start-anchored copy of the chunk + sentinel.
+            adv = ET.Element(f"{{{SVG_NS}}}text", text_attrs)
+            adv.set("xml:space", "preserve")
+            inner_dx = _chunk_dx(text_elem, prev)[1]
+            if any(v > 0.0 for v in inner_dx):
+                adv.set("dx", " ".join(["0", *(f"{max(0.0, v):.9g}" for v in inner_dx)]))
+            node = copy.deepcopy(prev["node"])
+            node.tail = None
+            for sub in node.iter():
+                for ak in ("id", *_PROBE_POSITION_ATTRS, *_PROBE_PAINT_ATTRS):
+                    sub.attrib.pop(ak, None)
+            node.attrib.update({"x": "0", "y": "0", "text-anchor": "start"})
+            adv.append(node)
+            _add_sentinel(adv, sen_style, {"y": "0"})
+            content = ET.tostring(adv)
+            uid = adv_ids.get(content)
+            if uid is None:
+                if len(adv_ids) >= ADVANCE_PROBE_MAX:
+                    raise TextMeasurementError(
+                        f"More than {ADVANCE_PROBE_MAX} distinct text advances to measure."
+                    )
+                uid = str(len(adv_ids))
+                adv_ids[content] = uid
+                adv.set("id", f"__adv_{uid}")
+                base = ET.Element(f"{{{SVG_NS}}}text", {"id": f"__sen_{uid}", **text_attrs})
+                base.set("xml:space", "preserve")
+                _add_sentinel(base, sen_style, {"x": "0", "y": "0"})
+                adv_pairs.append((adv, base))
+            wanted.append((key, uid))
+
+            # (b) Original-context cursor: truncated copy + sentinel (capped; see _advance_is_exact).
+            if len(ctx_keys) >= CURSOR_PROBE_MAX:
+                continue
+            ctx_keys.append(key)
+            ctx = ET.SubElement(
+                ctx_probe, f"{{{SVG_NS}}}text", {"id": f"__ctx_{t_idx}_{prev['chunk_index']}"}
+            )
+            for ak, av in text_elem.attrib.items():
+                if ak not in _PROBE_STRIP_ATTRS:
+                    ctx.set(ak, av)
+            ctx.set("xml:space", "preserve")
+            ctx.text = text_elem.text
+            for info in layout[: pos + 1]:
+                node = copy.deepcopy(info["node"])
+                for sub in node.iter():
+                    sub.attrib.pop("id", None)
+                ctx.append(node)
+            nxt_y = nxt["node"].attrib.get("y")
+            _add_sentinel(ctx, sen_style, {"y": nxt_y} if nxt_y is not None else {})
+    if not wanted:
+        return {}, {}
+
+    boxes: dict[str, BBox] = {}
+    for start in range(0, len(adv_pairs), ADVANCE_PROBE_BATCH):
+        root = ET.Element(f"{{{SVG_NS}}}svg", {"width": "10", "height": "10"})
+        for pair in adv_pairs[start : start + ADVANCE_PROBE_BATCH]:
+            root.extend(pair)
+        boxes.update(_query_text_probes(root, font_args, tmp, f"chunk_advance_query_{start}"))
+    if ctx_keys:
+        boxes.update(_query_text_probes(ctx_probe, font_args, tmp, "chunk_cursor_query"))
+
+    advances: dict[tuple[int, int], float] = {}
+    cursors: dict[tuple[int, int], float] = {}
+    half = 0.5 * CURSOR_PROBE_SHIFT_PX
+    sentinel_x1: dict[tuple[int, int], float] = {}
+    for key, uid in wanted:
+        adv_box, sen_box = boxes.get(f"__adv_{uid}"), boxes.get(f"__sen_{uid}")
+        if sen_box is None or sen_box.x1 <= half:
+            continue
+        sentinel_x1[key] = sen_box.x1
+        # Without its sentinel the probe's right edge is ordinary ink near the origin.
+        if adv_box is not None and adv_box.x1 > half:
+            advances[key] = round(adv_box.x1 - sen_box.x1, 3)
+    for key in ctx_keys:
+        ctx_box = boxes.get(f"__ctx_{key[0]}_{key[1]}")
+        if ctx_box is None or key not in sentinel_x1:
+            continue
+        cur = ctx_box.x1 - sentinel_x1[key]
+        # Bounded: the displaced sentinel must be the rightmost ink of the probe.
+        if abs(cur) < half and ctx_box.x1 > half:
+            # f32 layout at the displaced magnitude carries ~1e-3 px noise.
+            cursors[key] = round(cur, 2)
+    return advances, cursors
+
+
 def _build_text_runs(
     raw_texts: list[dict],
     query_boxes: dict[str, BBox],
@@ -2287,11 +2643,42 @@ def _build_text_runs(
     def _mat_attr(m: Matrix) -> str:
         return f"matrix({m[0]} {m[1]} {m[2]} {m[3]} {m[4]} {m[5]})"
 
+    def _isolated_chunk(t_el: ET.Element, chunk_node: ET.Element, text_elem: ET.Element,
+                        origin: tuple[float, float] | None) -> None:
+        if chunk_node is text_elem:
+            for ak in ("x", "y", "text-anchor"):
+                if ak in text_elem.attrib:
+                    t_el.set(ak, text_elem.attrib[ak])
+            for sub in chunk_node:
+                t_el.append(copy.deepcopy(sub))
+            t_el.text = chunk_node.text
+            return
+        node = copy.deepcopy(chunk_node)
+        if origin is not None:
+            # Assign the resolved cursor origin for any axis the chunk does not reset itself.
+            if _first_length_token(node.attrib.get("x")) is None:
+                node.set("x", f"{origin[0]:.6g}")
+            if _first_length_token(node.attrib.get("y")) is None:
+                node.set("y", f"{origin[1]:.6g}")
+        if "text-anchor" not in node.attrib and "text-anchor" in text_elem.attrib:
+            node.set("text-anchor", text_elem.attrib["text-anchor"])
+        t_el.append(node)
+
+    advances_by_text: dict[int, dict[int, float]] = {}
+    cursors_by_text: dict[int, dict[int, float]] = {}
+    for measured, by_text in zip(
+        _measure_chunk_advances(raw_texts, font_args, tmp), (advances_by_text, cursors_by_text)
+    ):
+        for (ti, ci), val in measured.items():
+            by_text.setdefault(ti, {})[ci] = val
+
     for t_idx, rt in enumerate(raw_texts):
         chunks = rt["chunks"]
         non_empty_runs = [r for ch in chunks for r in ch["runs"] if r["text"].strip()]
         if len(chunks) <= 1 and len(non_empty_runs) <= 1:
             continue
+        if rt["elem_id"] not in query_boxes:
+            continue  # nothing of this text renders, so there is nothing to position
         needs_aux_query = True
         text_elem: ET.Element = rt["text_elem"]
         mat: Matrix = rt["matrix"]
@@ -2302,12 +2689,24 @@ def _build_text_runs(
         # Count characters per chunk so dx/dy lists slice cleanly when present.
         dx_tokens = dx_attr.split() if dx_attr else []
         dy_tokens = dy_attr.split() if dy_attr else []
-        char_cursor = 0
+        layout = rt.get("chunk_layout") or []
+        layout_by_idx = {info["chunk_index"]: info for info in layout}
+        origins = _resolve_text_chunk_origins(
+            text_elem,
+            layout,
+            advances_by_text.get(t_idx, {}),
+            cursors_by_text.get(t_idx, {}),
+        )
 
         for ch in chunks:
             c_idx = ch["chunk_index"]
             chunk_node: ET.Element = ch["chunk_node"]
             chunk_text_len = sum(len(r["text"]) for r in ch["runs"])
+            info = layout_by_idx.get(c_idx) if chunk_node is not text_elem else None
+            char_cursor = info["char_start"] if info is not None else 0
+            if info is not None:
+                chunk_text_len = info["n_chars"]
+            origin = origins.get(c_idx) if info is not None else None
             chunk_dx = " ".join(dx_tokens[char_cursor : char_cursor + chunk_text_len]) if dx_tokens else None
             chunk_dy = " ".join(dy_tokens[char_cursor : char_cursor + chunk_text_len]) if dy_tokens else None
 
@@ -2325,12 +2724,7 @@ def _build_text_runs(
                 t_chk.set("dx", chunk_dx)
             if chunk_dy:
                 t_chk.set("dy", chunk_dy)
-            if chunk_node is text_elem:
-                for sub in chunk_node:
-                    t_chk.append(copy.deepcopy(sub))
-                t_chk.text = chunk_node.text
-            else:
-                t_chk.append(copy.deepcopy(chunk_node))
+            _isolated_chunk(t_chk, chunk_node, text_elem, origin)
 
             # Query 2: if chunk has multiple runs, measure local chunk + prefixes + individual runs.
             runs = ch["runs"]
@@ -2346,12 +2740,7 @@ def _build_text_runs(
                     t_loc.set("dx", chunk_dx)
                 if chunk_dy:
                     t_loc.set("dy", chunk_dy)
-                if chunk_node is text_elem:
-                    for sub in chunk_node:
-                        t_loc.append(copy.deepcopy(sub))
-                    t_loc.text = chunk_node.text
-                else:
-                    t_loc.append(copy.deepcopy(chunk_node))
+                _isolated_chunk(t_loc, chunk_node, text_elem, origin)
 
                 # Prefixes 0..j at (0, 0) start-anchored to measure exact cumulative advances.
                 for j in range(len(runs)):
@@ -2389,17 +2778,9 @@ def _build_text_runs(
                                 ts_ind.set(ak, av)
                         ts_ind.text = runs[j]["text"]
 
-            char_cursor += chunk_text_len
-
     aux_boxes: dict[str, BBox] = {}
     if needs_aux_query:
-        aux_path = tmp / "runs_query.svg"
-        ET.ElementTree(aux_svg).write(aux_path, encoding="unicode")
-        q_proc = _run_subprocess(
-            ["resvg", "--quiet", "--query-all", *font_args, str(aux_path)]
-        )
-        if q_proc.returncode == 0:
-            aux_boxes = _parse_query_all(q_proc.stdout)
+        aux_boxes = _query_text_probes(aux_svg, font_args, tmp, "runs_query")
 
     texts: list[TextItem] = []
     for t_idx, rt in enumerate(raw_texts):
@@ -2685,16 +3066,17 @@ def _classify_elements(
             continue
         peer_boxes.append(p)
 
-    # 4. Flag internal decorative divider/underline lines inside a single solid box.
+    # 4. Flag internal decorative divider/underline subpaths inside a single closed contour.
+    # Evaluate per open subpath against closed contours only so an open wall on a mixed path
+    # can never supply its own boundary evidence while a divider sharing its outline stays exempt.
     container_candidates = peer_boxes + closed_stroked_boxes
+    closed_contours = [
+        csp
+        for box in container_candidates
+        for csp in box.subpaths
+        if csp.is_effectively_closed
+    ]
     for p in open_stroked:
-        ops = p.open_subpaths
-        if len(ops) != 1:
-            continue
-        sp = ops[0]
-        if len(sp.points) != 2:
-            continue
-        a, b = sp.points[0], sp.points[1]
         # Skip wall-break candidates (stroke matches canvas bg).
         if (
             p.stroke_rgb is not None
@@ -2702,33 +3084,44 @@ def _classify_elements(
             and p.stroke_width >= 2.5
         ):
             continue
-        is_hv = abs(a[0] - b[0]) <= 1.5 or abs(a[1] - b[1]) <= 1.5
-        if not is_hv:
-            continue
-        for box in container_candidates:
-            if not (
-                box.bbox.contains_point(a[0], a[1], tol=2.0)
-                and box.bbox.contains_point(b[0], b[1], tol=2.0)
-            ):
+        open_indexed = [
+            (sp_idx, sp)
+            for sp_idx, sp in enumerate(p.subpaths)
+            if not sp.is_effectively_closed
+        ]
+        for sp_idx, sp in open_indexed:
+            if len(sp.points) != 2:
                 continue
-            da = _point_to_path_boundary_dist(a, box)
-            db = _point_to_path_boundary_dist(b, box)
-            if da <= 5.0 and db <= 5.0:
-                nested = [
-                    nb
-                    for nb in container_candidates
-                    if nb is not box
-                    and _is_strict_container(box.bbox, nb.bbox)
-                ]
-                touches_nested = [
-                    nb
-                    for nb in nested
-                    if _point_to_path_boundary_dist(a, nb) <= 6.0
-                    or _point_to_path_boundary_dist(b, nb) <= 6.0
-                ]
-                if len(touches_nested) < 2:
-                    p.is_internal_divider = True
-                    break
+            a, b = sp.points[0], sp.points[1]
+            is_hv = abs(a[0] - b[0]) <= 1.5 or abs(a[1] - b[1]) <= 1.5
+            if not is_hv:
+                continue
+            for csp in closed_contours:
+                if not (
+                    csp.bbox.contains_point(a[0], a[1], tol=2.0)
+                    and csp.bbox.contains_point(b[0], b[1], tol=2.0)
+                ):
+                    continue
+                da = _point_to_subpath_dist(a, csp)
+                db = _point_to_subpath_dist(b, csp)
+                if da <= 5.0 and db <= 5.0:
+                    nested = [
+                        nb_csp
+                        for nb_csp in closed_contours
+                        if nb_csp is not csp
+                        and _is_strict_container(csp.bbox, nb_csp.bbox)
+                    ]
+                    touches_nested = [
+                        nb_csp
+                        for nb_csp in nested
+                        if _point_to_subpath_dist(a, nb_csp) <= 6.0
+                        or _point_to_subpath_dist(b, nb_csp) <= 6.0
+                    ]
+                    if len(touches_nested) < 2:
+                        p.internal_divider_subpaths.add(sp_idx)
+                        break
+        if len(open_indexed) == 1 and len(p.internal_divider_subpaths) == 1:
+            p.is_internal_divider = True
 
     return (
         canvas_bg_rgb,
@@ -3018,13 +3411,25 @@ def _render_isolated_text_mask_resvg(
     return (iso_img, found_ids)
 
 
+def _split_path_d_absolute_subpaths(d_raw: str) -> list[str] | None:
+    """Splits an SVG path `d` with absolute `M` subpaths only; returns None if relative `m` appears."""
+    if not d_raw or "m" in d_raw:
+        return None
+    parts = [part.strip() for part in re.split(r"(?=M)", d_raw) if part.strip()]
+    if not parts or not all(part.startswith("M") for part in parts):
+        return None
+    return parts
+
+
 def _verify_line_visibility_resvg(
     simp_root: ET.Element,
     vp_w: float,
     vp_h: float,
     font_args: list[str],
     tmp: Path,
-    candidate_checks: list[tuple[TextRun, TextItem, PathItem, bool]],
+    candidate_checks: list[
+        tuple[TextRun, TextItem, PathItem, bool, frozenset[int] | None, list[Subpath]]
+    ],
 ) -> dict[tuple[str, str], bool]:
     """Pixel-accurate A/B + glyph-occupancy `resvg` check for `TEXT_ON_LINE` (D-011)."""
     results: dict[tuple[str, str], bool] = {}
@@ -3033,13 +3438,41 @@ def _verify_line_visibility_resvg(
 
     # Group candidate connectors per text run so coincident/duplicate connectors hitting
     # the same run are suppressed simultaneously in the control render (R1-03).
-    by_run: dict[str, tuple[TextRun, list[tuple[PathItem, bool]]]] = {}
+    # Track active subpath indices per elem_id so exempt sibling subpaths stay painted in mod_img.
+    by_run: dict[
+        str,
+        tuple[
+            TextRun,
+            dict[str, tuple[PathItem, bool, frozenset[int] | None, list[Subpath]]],
+        ],
+    ] = {}
     comp_to_text_ids: dict[tuple[int, int, int], set[str]] = {}
     run_comp_rgb: dict[str, tuple[int, int, int]] = {}
     run_text_id: dict[str, str] = {}
-    for run, t, line, analytic_unmasked in candidate_checks:
-        entry = by_run.setdefault(run.run_id, (run, []))
-        entry[1].append((line, analytic_unmasked))
+    for run, t, line, analytic_unmasked, active_idx, kept_sps in candidate_checks:
+        _, line_map = by_run.setdefault(run.run_id, (run, {}))
+        prev = line_map.get(line.elem_id)
+        if prev is None:
+            line_map[line.elem_id] = (line, analytic_unmasked, active_idx, list(kept_sps))
+        else:
+            prev_line, prev_unmasked, prev_idx, prev_sps = prev
+            merged_idx = (
+                None
+                if (prev_idx is None or active_idx is None)
+                else (prev_idx | active_idx)
+            )
+            seen_sp_ids = {id(sp) for sp in prev_sps}
+            merged_sps = list(prev_sps)
+            for sp in kept_sps:
+                if id(sp) not in seen_sp_ids:
+                    merged_sps.append(sp)
+                    seen_sp_ids.add(id(sp))
+            line_map[line.elem_id] = (
+                prev_line,
+                prev_unmasked or analytic_unmasked,
+                merged_idx,
+                merged_sps,
+            )
         fg = run.fill_rgb or (0, 0, 0)
         comp_rgb = (
             0 if fg[0] >= 128 else 255,
@@ -3050,11 +3483,21 @@ def _verify_line_visibility_resvg(
         run_text_id[run.run_id] = t.elem_id
         comp_to_text_ids.setdefault(comp_rgb, set()).add(t.elem_id)
 
-    # Deduplicate renders across runs that share the exact same set of hitting line IDs.
-    by_line_set: dict[frozenset[str], list[tuple[TextRun, list[tuple[PathItem, bool]]]]] = {}
-    for run, line_entries in by_run.values():
-        key_set = frozenset(line.elem_id for line, _ in line_entries)
-        by_line_set.setdefault(key_set, []).append((run, line_entries))
+    # Deduplicate renders across runs that share the exact same set of (elem_id, active_subpaths).
+    by_line_set: dict[
+        frozenset[tuple[str, frozenset[int] | None]],
+        list[
+            tuple[
+                TextRun,
+                list[tuple[PathItem, bool, frozenset[int] | None, list[Subpath]]],
+            ]
+        ],
+    ] = {}
+    for run, line_map in by_run.values():
+        key_set = frozenset(
+            (lid, entry[2]) for lid, entry in line_map.items()
+        )
+        by_line_set.setdefault(key_set, []).append((run, list(line_map.values())))
 
     # Build base no-text SVG once.
     base_root = copy.deepcopy(simp_root)
@@ -3116,12 +3559,41 @@ def _verify_line_visibility_resvg(
             id_map[eid] = elem
 
     for set_idx, (line_id_set, run_items) in enumerate(by_line_set.items()):
-        toggled: list[tuple[ET.Element, str | None]] = []
-        for lid in sorted(line_id_set):
+        line_by_id = {
+            entry[0].elem_id: entry[0]
+            for _, entries in run_items
+            for entry in entries
+        }
+        toggled: list[tuple[ET.Element, str, str | None]] = []
+        fallback_filter_lines: dict[str, tuple[float, list[tuple[tuple[float, float], tuple[float, float]]]]] = {}
+        for lid, active_idx in sorted(line_id_set, key=lambda kv: kv[0]):
             target_elem = id_map.get(lid)
             if target_elem is None:
                 continue
-            toggled.append((target_elem, target_elem.attrib.get("display")))
+            line_obj = line_by_id.get(lid)
+            if active_idx is not None and line_obj is not None:
+                d_raw = target_elem.attrib.get("d", "")
+                parts = _split_path_d_absolute_subpaths(d_raw)
+                if parts is not None and len(parts) == len(line_obj.subpaths):
+                    remain = [
+                        parts[i]
+                        for i in range(len(parts))
+                        if i not in active_idx
+                    ]
+                    if remain:
+                        toggled.append((target_elem, "d", d_raw))
+                        target_elem.set("d", " ".join(remain))
+                        continue
+                else:
+                    # Could not split path 1-to-1; hide element and filter pixels to active subpaths.
+                    segs = [
+                        seg
+                        for i in active_idx
+                        if 0 <= i < len(line_obj.subpaths)
+                        for seg in line_obj.subpaths[i].segments
+                    ]
+                    fallback_filter_lines[lid] = (0.5 * line_obj.stroke_width, segs)
+            toggled.append((target_elem, "display", target_elem.attrib.get("display")))
             target_elem.set("display", "none")
         if not toggled:
             continue
@@ -3130,11 +3602,11 @@ def _verify_line_visibility_resvg(
         mod_png_path = tmp / f"tol_mod_{set_idx}.png"
         ET.ElementTree(base_root).write(mod_svg_path, encoding="unicode")
 
-        for target_elem, prev_disp in toggled:
-            if prev_disp is None:
-                del target_elem.attrib["display"]
+        for target_elem, attr_name, prev_val in toggled:
+            if prev_val is None:
+                del target_elem.attrib[attr_name]
             else:
-                target_elem.set("display", prev_disp)
+                target_elem.set(attr_name, prev_val)
 
         proc_mod = _run_subprocess(
             [
@@ -3156,7 +3628,34 @@ def _verify_line_visibility_resvg(
         if mod_img.width != base_img.width or mod_img.height != base_img.height:
             continue
 
+        fb_pad = max(1.5 / sx, 1.5 / sy)
+
+        def _near_fallback_active(
+            px: int,
+            py: int,
+            segs: list[tuple[float, tuple[float, float], tuple[float, float]]],
+        ) -> bool:
+            if not fallback_filter_lines:
+                return True
+            wx, wy = (px + 0.5) / sx, (py + 0.5) / sy
+            return any(
+                _point_to_segment_dist((wx, wy), sa, sb) <= half_sw + fb_pad
+                for half_sw, sa, sb in segs
+            )
+
         for run, line_entries in run_items:
+            # Include active subpaths of all co-rendered lines in this run so a fallback path
+            # never suppresses pixels altered by a sibling non-fallback line.
+            run_active_segs = (
+                [
+                    (0.5 * ln.stroke_width, seg_a, seg_b)
+                    for ln, _, _, kept in line_entries
+                    for sp_k in kept
+                    for seg_a, seg_b in sp_k.segments
+                ]
+                if fallback_filter_lines
+                else []
+            )
             comp_rgb = run_comp_rgb[run.run_id]
             tid = run_text_id[run.run_id]
             iso_entry = text_only_renders.get(comp_rgb)
@@ -3179,7 +3678,11 @@ def _verify_line_visibility_resvg(
                             continue
                         p_a = base_img.pixel_at(px, py)
                         p_b = mod_img.pixel_at(px, py)
-                        if _rgb_max_diff(p_a, p_b) >= 12 and contrast_ratio(p_a, p_b) >= 1.2:
+                        if (
+                            _rgb_max_diff(p_a, p_b) >= 12
+                            and contrast_ratio(p_a, p_b) >= 1.2
+                            and _near_fallback_active(px, py, run_active_segs)
+                        ):
                             overlap_px += 1
                             if overlap_px >= 2:
                                 break
@@ -3194,7 +3697,7 @@ def _verify_line_visibility_resvg(
                     run.bbox.y1 - 1.0,
                 )
                 if shrunk.w <= 0.5 or shrunk.h <= 0.5:
-                    for line, _ in line_entries:
+                    for line, _, _, _ in line_entries:
                         results[(run.run_id, line.elem_id)] = False
                     continue
                 x0 = max(0, min(base_img.width - 1, int(math.floor(shrunk.x0 * sx))))
@@ -3207,7 +3710,11 @@ def _verify_line_visibility_resvg(
                     for px in range(x0, x1):
                         p_a = base_img.pixel_at(px, py)
                         p_b = mod_img.pixel_at(px, py)
-                        if _rgb_max_diff(p_a, p_b) >= 12 and contrast_ratio(p_a, p_b) >= 1.2:
+                        if (
+                            _rgb_max_diff(p_a, p_b) >= 12
+                            and contrast_ratio(p_a, p_b) >= 1.2
+                            and _near_fallback_active(px, py, run_active_segs)
+                        ):
                             overlap_px += 1
                             if overlap_px >= 2:
                                 break
@@ -3215,13 +3722,13 @@ def _verify_line_visibility_resvg(
                         break
 
             if overlap_px < 2:
-                for line, _ in line_entries:
+                for line, _, _, _ in line_entries:
                     results[(run.run_id, line.elem_id)] = False
             elif len(line_entries) == 1:
                 results[(run.run_id, line_entries[0][0].elem_id)] = True
             else:
-                any_unmasked = any(unmasked for _, unmasked in line_entries)
-                for line, unmasked in line_entries:
+                any_unmasked = any(unmasked for _, unmasked, _, _ in line_entries)
+                for line, unmasked, _, _ in line_entries:
                     results[(run.run_id, line.elem_id)] = unmasked if any_unmasked else True
 
     return results
@@ -3268,6 +3775,319 @@ def _detect_cad_hatch_ids(
     return hatch_ids
 
 
+# ---------------------------------------------------------------------------------------------
+# Pure-geometry dimension assemblies (PLAN-D10 / PLAN-D11): measured shaft + opposing arrow tips
+# or ticks at both ends + witness lines at both ends (+ an aligned label when present).
+# ---------------------------------------------------------------------------------------------
+DIM_MIN_SHAFT_PX = 12.0
+DIM_ENDPOINT_TOL_PX = 1.5
+DIM_TERMINATOR_MAX_PX = 24.0
+DIM_WITNESS_MAX_COS = 0.2
+DIM_ARROW_MIN_ALIGN = 0.94
+DIM_TICK_COS_RANGE = (0.42, 0.91)
+
+
+@dataclass(frozen=True)
+class _DimensionAssembly:
+    # The shaft is the segment (a, b) of `shaft_id`, never the whole element.
+    shaft_id: str
+    a: tuple[float, float]
+    b: tuple[float, float]
+    label_text_id: str | None
+
+
+def _straight_stroke_segments(
+    paths: Sequence[PathItem],
+) -> list[tuple[PathItem, tuple[float, float], tuple[float, float]]]:
+    """Every visibly stroked, solid (undashed) straight open subpath as a single segment."""
+    out: list[tuple[PathItem, tuple[float, float], tuple[float, float]]] = []
+    for p in paths:
+        if p.is_backdrop or p.is_dashed or not p.has_visible_stroke or p.stroke_opacity < 0.35:
+            continue
+        for sp in p.open_subpaths:
+            pts = _dedup_polyline(sp.points)
+            if len(pts) != 2:
+                continue
+            if _dist(pts[0], pts[1]) < 1.0:
+                continue
+            out.append((p, pts[0], pts[1]))
+    return out
+
+
+DIM_BARRIER_MIN_STROKE_PX = 1.0
+DIM_LABEL_AMBIGUITY_PX = 2.0
+DIM_LABEL_AMBIGUITY_FONT_FRAC = 0.25
+
+
+def _dimension_label_barriers(
+    paths: Sequence[PathItem],
+    canvas_rgb: tuple[int, int, int] | None,
+) -> list[tuple[PathItem, Subpath, tuple[float, float], tuple[float, float]]]:
+    """Visible wall/room geometry that can separate a text from a dimension shaft.
+
+    Each segment keeps its own subpath, so a combined `<path>` acts like the separate paths it draws.
+
+    Solid strokes of wall weight (open runs and closed outlines) plus thin opaque filled wall bars.
+    Canvas-coloured strokes (wall-break erasers) are openings, never barriers.
+    """
+    out: list[tuple[PathItem, Subpath, tuple[float, float], tuple[float, float]]] = []
+    for p in paths:
+        if p.is_backdrop:
+            continue
+        if (
+            p.has_visible_stroke
+            and not p.is_dashed
+            and p.stroke_opacity >= 0.35
+            and p.stroke_width >= DIM_BARRIER_MIN_STROKE_PX
+            and not (
+                canvas_rgb is not None
+                and p.stroke_rgb is not None
+                and _rgb_max_diff(p.stroke_rgb, canvas_rgb) <= 25
+            )
+        ):
+            for sp in p.subpaths:
+                for a, b in sp.segments:
+                    if _dist(a, b) > 1e-6:
+                        out.append((p, sp, a, b))
+            continue
+        if (
+            p.has_visible_fill
+            and p.fill_opacity >= 0.6
+            and not p.is_label_pill
+            and not (
+                canvas_rgb is not None
+                and p.fill_rgb is not None
+                and _rgb_max_diff(p.fill_rgb, canvas_rgb) <= 25
+            )
+        ):
+            short, long_ = min(p.bbox.w, p.bbox.h), max(p.bbox.w, p.bbox.h)
+            if 0.5 <= short <= 12.0 and long_ >= 4.0 * short and long_ >= 24.0:
+                sp = _exterior_closed_subpath(p)
+                if sp is not None:
+                    for a, b in sp.segments:
+                        if _dist(a, b) > 1e-6:
+                            out.append((p, sp, a, b))
+    return out
+
+
+def _detect_dimension_assemblies(
+    paths: Sequence[PathItem],
+    texts: Sequence[TextItem],
+    canvas_rgb: tuple[int, int, int] | None = None,
+) -> list[_DimensionAssembly]:
+    """Detects confident linear dimension assemblies from visible geometry only.
+
+    A text is associated with a shaft only when nothing visible separates them: the connector from
+    the text centre to its closest shaft point must not cross wall/room geometry other than the
+    dimension's own shaft segment, witnesses and ticks (or an outline tightly wrapping the text).
+    Ownership is per segment: other subpaths sharing the shaft's `<path>` stay barriers. When two
+    unseparated candidates score within a small margin, the association is ambiguous and no text is
+    claimed, so every candidate stays a potential room anchor (fail-closed for egress).
+    """
+    segs = _straight_stroke_segments(paths)
+    if not segs:
+        return []
+    barriers = _dimension_label_barriers(paths, canvas_rgb)
+    small_fills: list[tuple[PathItem, list[tuple[float, float]]]] = []
+    for p in paths:
+        if p.is_backdrop or not p.has_visible_fill:
+            continue
+        if max(p.bbox.w, p.bbox.h) > DIM_TERMINATOR_MAX_PX or max(p.bbox.w, p.bbox.h) < 2.0:
+            continue
+        sp = _exterior_closed_subpath(p)
+        if sp is None:
+            continue
+        verts = _distinct_polygon_vertices(sp)
+        if len(verts) >= 3:
+            small_fills.append((p, verts))
+
+    # Uniform-grid neighbourhood index so endpoint queries stay near-linear on dense drawings.
+    cell_px = 16.0
+    seg_grid: dict[tuple[int, int], list[int]] = {}
+    fill_grid: dict[tuple[int, int], list[int]] = {}
+
+    def _cells(box: BBox, pad: float) -> list[tuple[int, int]]:
+        gx0 = int(math.floor((box.x0 - pad) / cell_px))
+        gx1 = int(math.floor((box.x1 + pad) / cell_px))
+        gy0 = int(math.floor((box.y0 - pad) / cell_px))
+        gy1 = int(math.floor((box.y1 + pad) / cell_px))
+        if (gx1 - gx0 + 1) * (gy1 - gy0 + 1) > 4096:
+            return []
+        return [(gx, gy) for gx in range(gx0, gx1 + 1) for gy in range(gy0, gy1 + 1)]
+
+    for i, (_p, c, d) in enumerate(segs):
+        box = BBox(min(c[0], d[0]), min(c[1], d[1]), max(c[0], d[0]), max(c[1], d[1]))
+        if abs(c[0] - d[0]) > 1.0 and abs(c[1] - d[1]) > 1.0 and _dist(c, d) > 4.0 * cell_px:
+            # Long oblique segment: index cells along its length rather than its whole bbox.
+            steps = int(_dist(c, d) / cell_px) + 1
+            cells = {
+                (
+                    int(math.floor((c[0] + (d[0] - c[0]) * k / steps) / cell_px)) + ox_,
+                    int(math.floor((c[1] + (d[1] - c[1]) * k / steps) / cell_px)) + oy_,
+                )
+                for k in range(steps + 1)
+                for ox_ in (-1, 0, 1)
+                for oy_ in (-1, 0, 1)
+            }
+        else:
+            cells = set(_cells(box, 8.0))
+        for key in cells:
+            seg_grid.setdefault(key, []).append(i)
+    for i, (fp, _verts) in enumerate(small_fills):
+        for key in _cells(fp.bbox, 8.0):
+            fill_grid.setdefault(key, []).append(i)
+
+    def _near(grid: dict[tuple[int, int], list[int]], pt: tuple[float, float]) -> list[int]:
+        return grid.get((int(math.floor(pt[0] / cell_px)), int(math.floor(pt[1] / cell_px))), [])
+
+    assemblies: list[_DimensionAssembly] = []
+    for shaft, a, b in segs:
+        length = _dist(a, b)
+        if length < DIM_MIN_SHAFT_PX:
+            continue
+        ux, uy = (b[0] - a[0]) / length, (b[1] - a[1]) / length
+        tol = DIM_ENDPOINT_TOL_PX + 0.5 * shaft.stroke_width
+        max_term = min(DIM_TERMINATOR_MAX_PX, 0.45 * length)
+
+        def _arrow_signs(end: tuple[float, float]) -> set[int]:
+            signs: set[int] = set()
+            for fi in _near(fill_grid, end):
+                fp, verts = small_fills[fi]
+                if max(fp.bbox.w, fp.bbox.h) > max_term:
+                    continue
+                if not fp.bbox.contains_point(end[0], end[1], tol=tol):
+                    continue
+                tip = min(verts, key=lambda v: _dist(v, end))
+                if _dist(tip, end) > tol:
+                    continue
+                cx = sum(v[0] for v in verts) / len(verts)
+                cy = sum(v[1] for v in verts) / len(verts)
+                ax_, ay_ = tip[0] - cx, tip[1] - cy
+                alen = math.hypot(ax_, ay_)
+                if alen < 1.0:
+                    continue
+                along = (ax_ * ux + ay_ * uy) / alen
+                if abs(along) < DIM_ARROW_MIN_ALIGN:
+                    continue
+                # Arrow body must sit on the shaft line.
+                perp = abs((cx - end[0]) * uy - (cy - end[1]) * ux)
+                if perp > 0.35 * max(fp.bbox.w, fp.bbox.h) + 1.0:
+                    continue
+                signs.add(1 if along > 0.0 else -1)
+            return signs
+
+        # Exactly the segments verified as this dimension's shaft, witnesses and ticks.
+        own_segments: set[tuple[str, frozenset[tuple[float, float]]]] = {
+            (shaft.elem_id, frozenset((a, b)))
+        }
+
+        def _tick_slants(end: tuple[float, float]) -> list[float]:
+            slants: list[float] = []
+            for si in _near(seg_grid, end):
+                p2, c, d = segs[si]
+                if p2 is shaft and {c, d} == {a, b}:
+                    continue
+                tlen = _dist(c, d)
+                if not (2.0 <= tlen <= max_term):
+                    continue
+                mid = (0.5 * (c[0] + d[0]), 0.5 * (c[1] + d[1]))
+                if _dist(mid, end) > tol + 1.0:
+                    continue
+                tx_, ty_ = (d[0] - c[0]) / tlen, (d[1] - c[1]) / tlen
+                cosang = abs(tx_ * ux + ty_ * uy)
+                if DIM_TICK_COS_RANGE[0] <= cosang <= DIM_TICK_COS_RANGE[1]:
+                    own_segments.add((p2.elem_id, frozenset((c, d))))
+                    # Signed slant relative to the shaft frame.
+                    slants.append((tx_ * ux + ty_ * uy) * (tx_ * -uy + ty_ * ux))
+            return slants
+
+        def _has_witness(end: tuple[float, float]) -> bool:
+            found = False
+            for si in _near(seg_grid, end):
+                p2, c, d = segs[si]
+                if p2 is shaft and {c, d} == {a, b}:
+                    continue
+                wlen = _dist(c, d)
+                if wlen < 3.0:
+                    continue
+                wx_, wy_ = (d[0] - c[0]) / wlen, (d[1] - c[1]) / wlen
+                if abs(wx_ * ux + wy_ * uy) > DIM_WITNESS_MAX_COS:
+                    continue
+                if _point_to_segment_dist(end, c, d) <= tol + 0.5 * p2.stroke_width:
+                    own_segments.add((p2.elem_id, frozenset((c, d))))
+                    found = True
+            return found
+
+        sa, sb = _arrow_signs(a), _arrow_signs(b)
+        terminated = (-1 in sa and 1 in sb) or (1 in sa and -1 in sb)
+        ta, tb = _tick_slants(a), _tick_slants(b)
+        if not terminated:
+            terminated = any(x * y > 0.0 for x in ta for y in tb)
+        if not terminated:
+            continue
+        if not (_has_witness(a) and _has_witness(b)):
+            continue
+
+        def _separated(t: TextItem) -> bool:
+            """True when visible wall/room geometry lies between the text and the shaft."""
+            p0 = (t.bbox.cx, t.bbox.cy)
+            s_cl = max(0.0, min(length, (p0[0] - a[0]) * ux + (p0[1] - a[1]) * uy))
+            q0 = (a[0] + ux * s_cl, a[1] + uy * s_cl)
+            lo_x, hi_x = min(p0[0], q0[0]) - 1.0, max(p0[0], q0[0]) + 1.0
+            lo_y, hi_y = min(p0[1], q0[1]) - 1.0, max(p0[1], q0[1]) + 1.0
+            t_area = max(1.0, t.bbox.w * t.bbox.h)
+            for p2, sp2, c, d in barriers:
+                if max(c[0], d[0]) < lo_x or min(c[0], d[0]) > hi_x:
+                    continue
+                if max(c[1], d[1]) < lo_y or min(c[1], d[1]) > hi_y:
+                    continue
+                if (p2.elem_id, frozenset((c, d))) in own_segments:
+                    continue
+                # An outline tightly wrapping the text (label pill / tag) is part of the label.
+                if (
+                    sp2.is_effectively_closed
+                    and sp2.bbox.contains_point(p0[0], p0[1], tol=0.0)
+                    and sp2.bbox.w * sp2.bbox.h <= 6.0 * t_area + 64.0
+                ):
+                    continue
+                if _segments_intersect(p0, q0, c, d):
+                    return True
+            return False
+
+        # Aligned label: the text nearest the shaft midpoint, projecting inside the span, close
+        # to (or on) the shaft, with no visible wall between. At most one per assembly.
+        cands: list[tuple[float, float, str]] = []
+        mid_s = 0.5 * length
+        for t in texts:
+            if not t.text.strip():
+                continue
+            cx, cy = t.bbox.cx, t.bbox.cy
+            s_along = (cx - a[0]) * ux + (cy - a[1]) * uy
+            if not (0.0 <= s_along <= length):
+                continue
+            font = max(1.0, t.effective_font_px)
+            off = abs(s_along - mid_s)
+            if off > max(0.2 * length, 2.0 * font):
+                continue
+            gap = _segment_to_bbox_dist(a, b, t.bbox)
+            if gap > 0.9 * font + 2.0:
+                continue
+            if _separated(t):
+                continue
+            cands.append((off + gap, font, t.elem_id))
+        cands.sort(key=lambda c: (c[0], c[2]))
+        label_id: str | None = None
+        if cands:
+            best_score, best_font, best_id = cands[0]
+            margin = max(DIM_LABEL_AMBIGUITY_PX, DIM_LABEL_AMBIGUITY_FONT_FRAC * best_font)
+            if len(cands) == 1 or cands[1][0] - best_score > margin:
+                label_id = best_id
+        assemblies.append(
+            _DimensionAssembly(shaft_id=shaft.elem_id, a=a, b=b, label_text_id=label_id)
+        )
+    return assemblies
+
+
 def _check_text_on_line(
     texts: Sequence[TextItem],
     open_stroked: Sequence[PathItem],
@@ -3282,10 +4102,12 @@ def _check_text_on_line(
     font_args: list[str] | None = None,
     tmp: Path | None = None,
     check_pixels: bool = True,
+    dimension_shafts: Sequence[_DimensionAssembly] = (),
 ) -> list[dict]:
     errors: list[dict] = []
     seen_pairs: set[tuple[str, str]] = set()
     cad_hatch_ids = _detect_cad_hatch_ids(open_stroked) if pack == "cad2d" else set()
+    shaft_segments = {(d.shaft_id, frozenset((d.a, d.b))) for d in dimension_shafts}
 
     # Pre-filter candidate stroked lines by visible contrast (>= 1.5:1).
     # Exempt ONLY dashed curved door-swing arcs on `plan` and multi-line parallel hatch on `cad2d`.
@@ -3310,16 +4132,31 @@ def _check_text_on_line(
     # First pass: analytic geometric intersection + effective mask/pill/dash check.
     # Collect any geometric intersection that either appears unmasked OR uses a mask/pill/dash
     # so pixel A/B verification (when check_pixels=True) can confirm exact rendered visibility.
-    analytic_hits: list[tuple[TextRun, TextItem, PathItem, bool]] = []
+    analytic_hits: list[
+        tuple[TextRun, TextItem, PathItem, bool, frozenset[int] | None, list[Subpath]]
+    ] = []
 
     for t in texts:
-        enclosing = [
-            c
-            for c in all_containers
-            if c.bbox.contains_point(t.bbox.cx, t.bbox.cy, tol=1.0)
-            and c.bbox.intersection(t.bbox)[2] >= 0.80 * max(1e-6, t.bbox.area)
-        ]
-        enclosing_ids = {c.elem_id for c in enclosing}
+        enclosing_closed_bboxes: list[BBox] = []
+        enclosing_closed_subpaths: set[tuple[str, int]] = set()
+        for c in all_containers:
+            c_subpaths = getattr(c, "subpaths", None)
+            if isinstance(c_subpaths, (list, tuple)):
+                for c_idx, csp in enumerate(c_subpaths):
+                    if not csp.is_effectively_closed:
+                        continue
+                    if (
+                        csp.bbox.contains_point(t.bbox.cx, t.bbox.cy, tol=1.0)
+                        and csp.bbox.intersection(t.bbox)[2]
+                        >= 0.80 * max(1e-6, t.bbox.area)
+                    ):
+                        enclosing_closed_bboxes.append(csp.bbox)
+                        enclosing_closed_subpaths.add((c.elem_id, c_idx))
+            elif (
+                c.bbox.contains_point(t.bbox.cx, t.bbox.cy, tol=1.0)
+                and c.bbox.intersection(t.bbox)[2] >= 0.80 * max(1e-6, t.bbox.area)
+            ):
+                enclosing_closed_bboxes.append(c.bbox)
 
         for run in t.runs:
             if not run.text.strip():
@@ -3336,7 +4173,10 @@ def _check_text_on_line(
                 continue
 
             def _scan_line(
-                line: PathItem, subpaths: Sequence[Subpath], cand_box: BBox
+                line: PathItem,
+                subpaths: Sequence[Subpath],
+                cand_box: BBox,
+                active_idx: frozenset[int] | None = None,
             ) -> None:
                 geom_hit = False
                 analytic_unmasked = False
@@ -3387,31 +4227,81 @@ def _check_text_on_line(
                         break
 
                 if geom_hit:
-                    analytic_hits.append((run, t, line, analytic_unmasked))
+                    analytic_hits.append(
+                        (run, t, line, analytic_unmasked, active_idx, list(subpaths))
+                    )
 
             for line in candidate_open:
                 half_sw = min(0.5 * line.stroke_width, 20.0) if check_pixels else 0.0
                 cand_box = run.bbox.expanded(half_sw) if check_pixels else shrunk
                 if not line.bbox.overlaps(cand_box):
                     continue
-                if line.is_internal_divider and any(
-                    c.bbox.contains_point(line.bbox.cx, line.bbox.cy, tol=2.0)
-                    for c in enclosing
-                ):
+                # Decorative internal dividers are exempt per subpath, EXCEPT geometric dimension
+                # shafts (PLAN-D10): a shaft with opposing terminators and witnesses is annotation
+                # ink. Only the shaft subpath loses the exemption, never its sibling subpaths.
+                raw_subpaths = getattr(line, "subpaths", None)
+                if isinstance(raw_subpaths, (list, tuple)):
+                    all_subpaths: Sequence[Subpath] = raw_subpaths
+                    open_indexed = [
+                        (i, sp)
+                        for i, sp in enumerate(all_subpaths)
+                        if not sp.is_effectively_closed
+                    ]
+                else:
+                    all_subpaths = line.open_subpaths
+                    open_indexed = list(enumerate(all_subpaths))
+                raw_div = getattr(line, "internal_divider_subpaths", None)
+                div_indices: set[int] | frozenset[int] = (
+                    raw_div if isinstance(raw_div, (set, frozenset)) else set()
+                )
+                active_open = [
+                    (sp_idx, sp)
+                    for sp_idx, sp in open_indexed
+                    if not (
+                        (
+                            sp_idx in div_indices
+                            or (line.is_internal_divider and len(open_indexed) == 1)
+                        )
+                        and any(
+                            cb.contains_point(sp.bbox.cx, sp.bbox.cy, tol=2.0)
+                            and cb.contains_point(sp.points[0][0], sp.points[0][1], tol=2.0)
+                            and cb.contains_point(sp.points[-1][0], sp.points[-1][1], tol=2.0)
+                            for cb in enclosing_closed_bboxes
+                        )
+                        and (line.elem_id, frozenset(_dedup_polyline(sp.points)))
+                        not in shaft_segments
+                    )
+                ]
+                if not active_open:
                     continue
-                _scan_line(line, line.open_subpaths, cand_box)
+                active_idx_set = frozenset(i for i, _ in active_open)
+                active_idx = (
+                    active_idx_set if len(active_idx_set) < len(all_subpaths) else None
+                )
+                _scan_line(line, [sp for _, sp in active_open], cand_box, active_idx)
 
             for shape in candidate_closed:
-                if shape.elem_id in enclosing_ids:
-                    continue
                 half_sw = min(0.5 * shape.stroke_width, 20.0) if check_pixels else 0.0
                 cand_box = run.bbox.expanded(half_sw) if check_pixels else shrunk
                 if not shape.bbox.overlaps(cand_box):
                     continue
+                closed_indexed = [
+                    (i, sp)
+                    for i, sp in enumerate(shape.subpaths)
+                    if sp.is_effectively_closed
+                    and (shape.elem_id, i) not in enclosing_closed_subpaths
+                ]
+                if not closed_indexed:
+                    continue
+                closed_idx_set = frozenset(i for i, _ in closed_indexed)
+                closed_active_idx = (
+                    closed_idx_set if len(closed_idx_set) < len(shape.subpaths) else None
+                )
                 _scan_line(
                     shape,
-                    [sp for sp in shape.subpaths if sp.is_effectively_closed],
+                    [sp for _, sp in closed_indexed],
                     cand_box,
+                    closed_active_idx,
                 )
 
     # Second pass: when check_pixels=True, verify every geometric intersection via resvg A/B
@@ -3427,7 +4317,7 @@ def _check_text_on_line(
             analytic_hits,
         )
 
-    for run, t, line, analytic_unmasked in analytic_hits:
+    for run, t, line, analytic_unmasked, _active_idx, _kept_sps in analytic_hits:
         key = (run.run_id, line.elem_id)
         is_hit = pixel_verdicts[key] if key in pixel_verdicts else analytic_unmasked
         if not is_hit:
@@ -4708,6 +5598,160 @@ def _trim_break_intervals_by_visibility(
     return out_px
 
 
+# Complementary bypass sliding-door leaf pairs (PLAN-D07), measured in opening-local coordinates.
+SLIDING_MAX_OFFSET_PX = 6.0
+SLIDING_MIN_OFFSET_PX = 0.25
+SLIDING_JAMB_TOL_FRAC = 0.08
+SLIDING_MEET_TOL_FRAC = 0.2
+SLIDING_EFFECTIVE_COVER = 0.9
+# Fail-closed seal evidence: an unpaired leaf must look like real (broken) door hardware.
+SLIDING_SEAL_MIN_OVERLAP_PX = 4.0
+SLIDING_SEAL_MIN_OVERLAP_FRAC = 0.25
+SLIDING_SEAL_MIN_STROKE_PX = 1.0
+SLIDING_SEAL_MIN_STROKE_FRAC = 0.35
+
+
+def _find_sliding_leaf_pairs(
+    door_breaks: Sequence[tuple[PathItem, tuple[float, float], tuple[float, float], float, float]],
+    valid_door_breaks: Sequence[
+        tuple[PathItem, tuple[float, float], tuple[float, float], float, float]
+    ],
+    leaf_candidates: Sequence[tuple[PathItem, tuple[float, float], tuple[float, float]]],
+    covered_wall_weights: dict[tuple[str, tuple[float, float], tuple[float, float]], float],
+) -> tuple[
+    set[tuple[str, tuple[float, float], tuple[float, float]]],
+    list[tuple[int, tuple[float, float], tuple[float, float], float]],
+]:
+    """Exact segment keys of complementary bypass sliding leaves over an effective door break.
+
+    A pair qualifies only when, in the break's own (u, n) frame: both leaves are single straight
+    segments painted AFTER the break, parallel to it, with similar stroke weight; they sit at small
+    OPPOSITE signed normal offsets of similar magnitude; one starts at each jamb; their inner ends
+    meet near the middle; and the break's effective (unmasked, wall-covering) intervals span the
+    pair's extent. Anything else (lone rail, same-side halves, continuous glazing, masked/partial
+    breaks, mismatched weights) is left untouched and keeps blocking.
+
+    Returns (exempt segment keys, seal segments). Fail-closed door inference is separate from
+    ordinary wall painting: a seal (order, a, b, width) is synthesised over an EFFECTIVE (unmasked)
+    break only when an unpaired candidate genuinely acts as broken door hardware spanning into that
+    opening - significant positive projected overlap with the effective span (never a line ending
+    before or at a jamb), anchored at a jamb with its inner end reaching the middle (never a
+    floating inset threshold) and of door/wall stroke weight (never a hairline trim). That weight is
+    judged against the wall the break erases (``covered_wall_weights``, keyed by break segment), never
+    against the eraser, whose thickness is an invisible drawing choice. The seal is painted
+    after that hardware so an unrecognised leaf never leaks through a raster-resolution-dependent
+    sub-cell channel. Any other nearby line is just an ordinary painted obstacle.
+    """
+    exempt: set[tuple[str, tuple[float, float], tuple[float, float]]] = set()
+    seals: list[tuple[int, tuple[float, float], tuple[float, float], float]] = []
+    for brk_p, a, b, length, brk_thick in door_breaks:
+        if length < 8.0:
+            continue
+        ux, uy = (b[0] - a[0]) / length, (b[1] - a[1]) / length
+        nx, ny = -uy, ux
+        max_off = max(SLIDING_MAX_OFFSET_PX, 1.5 * brk_thick)
+        jamb_tol = max(2.0, SLIDING_JAMB_TOL_FRAC * length)
+
+        # Effective carved intervals of THIS break (after coverage + mask/clip trimming).
+        eff: list[tuple[float, float]] = []
+        for vb_p, oa, ob, _clen, _thick in valid_door_breaks:
+            if vb_p is not brk_p:
+                continue
+            t0 = (oa[0] - a[0]) * ux + (oa[1] - a[1]) * uy
+            t1 = (ob[0] - a[0]) * ux + (ob[1] - a[1]) * uy
+            perp = abs((oa[0] - a[0]) * nx + (oa[1] - a[1]) * ny)
+            if perp > 0.5:
+                continue
+            eff.append((min(t0, t1), max(t0, t1)))
+        leaves: list[tuple[tuple[str, tuple[float, float], tuple[float, float]], float, float, float, float]] = []
+        for item, sa, sb in leaf_candidates:
+            if item.order <= brk_p.order or item.is_dashed:
+                continue
+            ops = item.open_subpaths
+            if len(ops) != 1 or len(ops[0].segments) != 1:
+                continue
+            slen = _dist(sa, sb)
+            if slen < 0.3 * length or slen > 0.75 * length:
+                continue
+            if abs(((sb[0] - sa[0]) * ux + (sb[1] - sa[1]) * uy) / slen) < 0.99:
+                continue
+            na = (sa[0] - a[0]) * nx + (sa[1] - a[1]) * ny
+            nb = (sb[0] - a[0]) * nx + (sb[1] - a[1]) * ny
+            if abs(na - nb) > 0.5:
+                continue
+            n_off = 0.5 * (na + nb)
+            if not (SLIDING_MIN_OFFSET_PX <= abs(n_off) <= max_off):
+                continue
+            ta = (sa[0] - a[0]) * ux + (sa[1] - a[1]) * uy
+            tb = (sb[0] - a[0]) * ux + (sb[1] - a[1]) * uy
+            if min(ta, tb) > length + 1.0 or max(ta, tb) < -1.0:
+                continue
+            leaves.append(((item.elem_id, sa, sb), min(ta, tb), max(ta, tb), n_off, item.stroke_width, item.order))
+        if not leaves:
+            continue
+
+        paired: set[tuple[str, tuple[float, float], tuple[float, float]]] = set()
+        for i, (ka, lo_a, hi_a, n_a, w_a, _oa) in enumerate(leaves):
+            if not eff:
+                break
+            for kb, lo_b, hi_b, n_b, w_b, _ob in leaves[i + 1 :]:
+                if ka[0] == kb[0]:
+                    continue
+                if n_a * n_b >= 0.0:
+                    continue  # same side: not complementary
+                if max(abs(n_a), abs(n_b)) > 2.0 * min(abs(n_a), abs(n_b)) + 0.5:
+                    continue
+                if max(w_a, w_b) > 1.25 * min(w_a, w_b):
+                    continue
+                # One leaf from each jamb.
+                first, second = ((lo_a, hi_a), (lo_b, hi_b)) if lo_a <= lo_b else ((lo_b, hi_b), (lo_a, hi_a))
+                if abs(first[0]) > jamb_tol or abs(second[1] - length) > jamb_tol:
+                    continue
+                # Inner ends meet near the middle (small gap or overlap).
+                meet_tol = SLIDING_MEET_TOL_FRAC * length
+                if abs(first[1] - 0.5 * length) > meet_tol or abs(second[0] - 0.5 * length) > meet_tol:
+                    continue
+                if abs(first[1] - second[0]) > meet_tol:
+                    continue
+                # The effective unmasked break must span the pair's extent.
+                ext_lo, ext_hi = max(0.0, first[0]), min(length, second[1])
+                covered = 0.0
+                for e_lo, e_hi in eff:
+                    covered += max(0.0, min(e_hi, ext_hi) - max(e_lo, ext_lo))
+                if covered < SLIDING_EFFECTIVE_COVER * max(1e-6, ext_hi - ext_lo):
+                    continue
+                paired.add(ka)
+                paired.add(kb)
+        exempt |= paired
+        if not eff:
+            continue  # masked / fully covered break: nothing carved, nothing to seal
+        meet_tol = SLIDING_MEET_TOL_FRAC * length
+        wall_w = covered_wall_weights.get((brk_p.elem_id, a, b), 0.0)
+        min_w = max(SLIDING_SEAL_MIN_STROKE_PX, SLIDING_SEAL_MIN_STROKE_FRAC * wall_w)
+        min_overlap = max(SLIDING_SEAL_MIN_OVERLAP_PX, SLIDING_SEAL_MIN_OVERLAP_FRAC * length)
+
+        def _broken_hardware(lo: float, hi: float, w: float) -> bool:
+            if w < min_w:
+                return False
+            overlap = sum(max(0.0, min(e_hi, hi) - max(e_lo, lo)) for e_lo, e_hi in eff)
+            if overlap < min_overlap:
+                return False
+            from_a = abs(lo) <= jamb_tol and hi >= 0.5 * length - meet_tol
+            from_b = abs(hi - length) <= jamb_tol and lo <= 0.5 * length + meet_tol
+            return from_a or from_b
+
+        unpaired = [
+            lf
+            for lf in leaves
+            if lf[0] not in paired and _broken_hardware(lf[1], lf[2], lf[4])
+        ]
+        if unpaired:
+            seal_order = max(lf[5] for lf in unpaired)
+            seal_w = brk_thick + 2.0 * max(abs(lf[3]) for lf in unpaired) + 2.0
+            seals.append((seal_order, a, b, seal_w))
+    return exempt, seals
+
+
 def _check_plan_egress_and_doors(
     filled_shapes: Sequence[PathItem],
     peer_boxes: Sequence[PathItem],
@@ -4723,6 +5767,7 @@ def _check_plan_egress_and_doors(
     font_args: list[str] | None = None,
     tmp: Path | None = None,
     check_pixels: bool = True,
+    dimension_label_ids: set[str] | frozenset[str] = frozenset(),
 ) -> tuple[list[dict], list[float], int]:
     """Unified paint-order 2D grid BFS egress & doorway clearance check for `plan`."""
     errors: list[dict] = []
@@ -5018,6 +6063,8 @@ def _check_plan_egress_and_doors(
     used_break_ids: set[str] = set()
     masked_out_break_ids: set[str] = set()
     break_render_seq = 0
+    # Thinnest wall fully erased by each break: the reference weight for its door hardware.
+    covered_wall_weights: dict[tuple[str, tuple[float, float], tuple[float, float]], float] = {}
 
     for brk_p, a, b, length, brk_thick in door_breaks:
         if brk_p.elem_id in used_break_ids:
@@ -5029,6 +6076,7 @@ def _check_plan_egress_and_doors(
 
         covered_ivs: list[tuple[float, float]] = []
         covered_wall_bands: list[tuple[float, float, float, float]] = []
+        covered_weights: list[float] = []
         uncovered_ivs: list[tuple[float, float]] = []
 
         for w_order, wa, wb, w_sw, _ in wall_segments:
@@ -5061,6 +6109,7 @@ def _check_plan_egress_and_doors(
                 covered_wall_bands.append(
                     (lo, hi, min(pa_s, pb_s) - wall_half, max(pa_s, pb_s) + wall_half)
                 )
+                covered_weights.append(w_sw)
             else:
                 uncovered_ivs.append((lo, hi))
 
@@ -5092,6 +6141,7 @@ def _check_plan_egress_and_doors(
             if full_cov:
                 covered_ivs.append((lo, hi))
                 covered_wall_bands.append((lo, hi, bar_n_min, bar_n_max))
+                covered_weights.append(bar_thick)
             else:
                 uncovered_ivs.append((lo, hi))
 
@@ -5142,6 +6192,33 @@ def _check_plan_egress_and_doors(
                 added_any = True
         if added_any:
             used_break_ids.add(brk_p.elem_id)
+            covered_wall_weights[(brk_p.elem_id, a, b)] = min(covered_weights)
+
+    # 6b. PLAN-D07: exempt ONLY validated complementary bypass sliding-leaf pairs, before final
+    #     wall painting events and standalone-wall gap inference.
+    sliding_leaf_keys, sliding_seals = _find_sliding_leaf_pairs(
+        door_breaks,
+        valid_door_breaks,
+        [
+            seg
+            for seg in other_open_solid
+            if (seg[0].elem_id, seg[1], seg[2]) not in glazing_line_keys
+            and (seg[0].elem_id, seg[1], seg[2]) not in door_leaf_keys
+        ],
+        covered_wall_weights,
+    )
+    if sliding_leaf_keys:
+        sliding_walls = {
+            (item.order, sa, sb)
+            for item, sa, sb in other_open_solid
+            if (item.elem_id, sa, sb) in sliding_leaf_keys
+        }
+        standalone_walls = [w for w in standalone_walls if (w[0], w[1], w[2]) not in sliding_walls]
+        wall_segments = [
+            w
+            for w in wall_segments
+            if not (w[4] == "standalone" and (w[0], w[1], w[2]) in sliding_walls)
+        ]
 
     non_peer_break_ids = used_break_ids | masked_out_break_ids
     if out_plan_non_peer_ids is not None:
@@ -5186,6 +6263,9 @@ def _check_plan_egress_and_doors(
         events.append((bar.order, 0, "wall_bar", bar))
     for brk_p, oa, ob, clen, brk_thick in valid_door_breaks:
         events.append((brk_p.order, 1, "door_break", (oa, ob, clen, brk_thick)))
+    # Unvalidated leaf-like hardware over a break seals it (fail closed, raster-independent).
+    for seal_order, sa_, sb_, seal_w in sliding_seals:
+        events.append((seal_order, 2, "wall_seg", (sa_, sb_, seal_w)))
 
     # Glazing drawn after breaks paints solid obstacles.
     for sp_item, sa, sb in other_open_solid:
@@ -5319,6 +6399,9 @@ def _check_plan_egress_and_doors(
     for t in texts:
         tx, ty = t.bbox.cx, t.bbox.cy
         if any(f.bbox.contains_point(tx, ty, tol=1.0) for f in fixtures):
+            continue
+        # PLAN-D11: confident dimension labels are annotations, never room anchors.
+        if t.elem_id in dimension_label_ids:
             continue
         host = next((r for r in rooms if r.bbox.contains_point(tx, ty, tol=-1.0)), None)
         if host is not None:
@@ -5464,6 +6547,300 @@ def _visible_box(box: BBox, clip_bbox: BBox | None, vp_box: BBox) -> BBox:
     return eff
 
 
+def _detect_wire_frames(
+    solid_controls: Sequence[PathItem], texts: Sequence[TextItem]
+) -> list[PathItem]:
+    """Top-level wireframe screen/modal frames: large, not nested in a larger frame, with content."""
+    frames: list[PathItem] = []
+    for cand in solid_controls:
+        if cand.bbox.area < 12_000.0:
+            continue
+        # Top-level screen/frame (not strictly inside a larger non-backdrop frame).
+        if any(
+            other is not cand
+            and other.bbox.area >= 12_000.0
+            and _is_strict_container(other.bbox, cand.bbox)
+            for other in solid_controls
+        ):
+            continue
+        has_content = any(
+            other is not cand
+            and other.bbox.area < 0.5 * cand.bbox.area
+            and cand.bbox.intersection(other.bbox)[2] > 0.0
+            and (other.order > cand.order or _is_strict_container(cand.bbox, other.bbox))
+            for other in solid_controls
+        ) or any(
+            t.order > cand.order and cand.bbox.contains_point(t.bbox.cx, t.bbox.cy, tol=1.0)
+            for t in texts
+        )
+        if has_content:
+            frames.append(cand)
+    return frames
+
+
+# Target-only role filter thresholds (WIRE-D09 / WIRE-D11). These never alter global pill/frame checks.
+CAPTION_PILL_MAX_H_PX = 26.0
+CAPTION_GAP_FONT_RATIO = 1.5
+CAPTION_FRAME_TOL_PX = 3.0
+CAPTION_TYPO_SIZE_TOL_PX = 0.75
+CAPTION_TYPO_SIZE_TOL_FRAC = 0.08
+CAPTION_BOLD_COMPARABLE_FRAC = 0.85
+CAPTION_CONTROL_PAD_RATIO = 2.0
+CAPTION_REF_MAX_H_PX = 72.0
+HEADING_RULE_MIN_COVER = 0.8
+HEADING_FONT_MARGIN_PX = 0.5
+
+
+def _texts_wrapped_by_pill(p: PathItem, texts: Sequence[TextItem]) -> list[TextItem]:
+    """Texts painted on top of a tight backplate (same tightness rule as edge-label pills)."""
+    return [
+        t
+        for t in texts
+        if t.order > p.order
+        and p.bbox.contains_point(t.bbox.cx, t.bbox.cy, tol=1.0)
+        and p.bbox.intersection(t.bbox)[2] >= 0.70 * max(1e-6, t.bbox.area)
+        and p.bbox.h <= max(24.0, t.effective_font_px * 2.5)
+        and p.bbox.w <= t.bbox.w + 40.0
+    ]
+
+
+def _frame_touching_point(
+    pt: tuple[float, float], frames: Sequence[PathItem], tol: float
+) -> PathItem | None:
+    hits = [f for f in frames if f.bbox.contains_point(pt[0], pt[1], tol=tol)]
+    return min(hits, key=lambda f: f.bbox.area) if hits else None
+
+
+def _in_frame_control_typography(
+    controls: Sequence[PathItem],
+    texts: Sequence[TextItem],
+    frames: Sequence[PathItem],
+) -> list[tuple[float, bool]]:
+    """(font px, bold) of the single label of every control-sized box wholly inside a frame."""
+    frame_ids = {f.elem_id for f in frames}
+    seen: set[str] = set()
+    out: list[tuple[float, bool]] = []
+    for c in controls:
+        if c.elem_id in seen or c.elem_id in frame_ids or c.is_label_pill:
+            continue
+        seen.add(c.elem_id)
+        if c.bbox.h > CAPTION_REF_MAX_H_PX or c.bbox.h < 8.0:
+            continue
+        host = next(
+            (
+                f
+                for f in frames
+                if _bbox_contains(f.bbox, c.bbox, tol=CLIP_TOLERANCE_PX)
+                and c.bbox.area < 0.5 * f.bbox.area
+            ),
+            None,
+        )
+        if host is None:
+            continue
+        inner = [
+            t
+            for t in texts
+            if t.order > c.order and c.bbox.contains_point(t.bbox.cx, t.bbox.cy, tol=1.0)
+        ]
+        if len(inner) != 1:
+            continue
+        out.append((max(1.0, inner[0].effective_font_px), bool(inner[0].is_bold)))
+    return out
+
+
+def _caption_looks_like_control(
+    pill: PathItem,
+    cap: TextItem,
+    frames: Sequence[PathItem],
+    ref_typo: Sequence[tuple[float, bool]],
+) -> bool:
+    """True when a geometric caption candidate is visually indistinguishable from a real control.
+
+    Relative typography and placement within the drawing: the caption's label matches (or, when
+    bold, is comparable to) the label typography of an in-frame control, or a control-like padded
+    backplate sits flush against a frame edge. Such occurrences stay ambiguous and remain checked.
+    """
+    font = max(1.0, cap.effective_font_px)
+    bold = bool(cap.is_bold)
+    for r_font, r_bold in ref_typo:
+        tol = max(CAPTION_TYPO_SIZE_TOL_PX, CAPTION_TYPO_SIZE_TOL_FRAC * r_font)
+        if r_bold == bold and abs(r_font - font) <= tol:
+            return True
+        if bold and r_bold and font >= CAPTION_BOLD_COMPARABLE_FRAC * r_font:
+            return True
+    if pill.bbox.h >= CAPTION_CONTROL_PAD_RATIO * font:
+        for f in frames:
+            fb, pb = f.bbox, pill.bbox
+            if pb.y1 < fb.y0 - CAPTION_FRAME_TOL_PX or pb.y0 > fb.y1 + CAPTION_FRAME_TOL_PX:
+                continue
+            if pb.x1 < fb.x0 - CAPTION_FRAME_TOL_PX or pb.x0 > fb.x1 + CAPTION_FRAME_TOL_PX:
+                continue
+            # Flush: an edge of the backplate lies on (within tolerance of) a frame edge.
+            edges = (
+                abs(pb.x0 - fb.x1), abs(pb.x1 - fb.x0), abs(pb.x0 - fb.x0), abs(pb.x1 - fb.x1),
+                abs(pb.y0 - fb.y1), abs(pb.y1 - fb.y0), abs(pb.y0 - fb.y0), abs(pb.y1 - fb.y1),
+            )
+            if min(edges) <= CAPTION_FRAME_TOL_PX:
+                return True
+    return False
+
+
+def _identify_connector_caption_pills(
+    candidates: Sequence[PathItem],
+    texts: Sequence[TextItem],
+    open_stroked: Sequence[PathItem],
+    frames: Sequence[PathItem],
+    controls: Sequence[PathItem] = (),
+) -> tuple[set[str], set[str]]:
+    """Target-only classification of inter-frame connector caption pills (WIRE-D11).
+
+    Combined geometric evidence, all required:
+    * an unoutlined, tight text backplate (no visible stroke, short, wrapping its text);
+    * not wholly inside any single frame (it sits between frames or straddles one);
+    * an EARLIER open connector whose two ends land in/on two DIFFERENT frames, with a segment
+      onto which the backplate's centre projects inside the segment span, at a normal gap from
+      the painted stroke edge no larger than a font-scaled distance;
+    * caption styling distinct from the drawing's own in-frame controls (see
+      `_caption_looks_like_control`): a same-typography or flush, control-padded occurrence is a
+      possible real control and is never excluded.
+
+    Returns (pill element ids, caption text element ids). Anything less certain keeps checking active.
+    """
+    pill_ids: set[str] = set()
+    text_ids: set[str] = set()
+    if len(frames) < 2:
+        return pill_ids, text_ids
+    ref_typo = _in_frame_control_typography(controls, texts, frames)
+    for p in candidates:
+        if p.has_visible_stroke or p.bbox.h > CAPTION_PILL_MAX_H_PX or not p.has_visible_fill:
+            continue
+        wrapped = _texts_wrapped_by_pill(p, texts)
+        if len(wrapped) != 1:
+            continue
+        cap = wrapped[0]
+        if any(_bbox_contains(f.bbox, p.bbox, tol=CLIP_TOLERANCE_PX) for f in frames):
+            continue
+        if _caption_looks_like_control(p, cap, frames, ref_typo):
+            continue
+        font_px = max(1.0, cap.effective_font_px)
+        max_gap = CAPTION_GAP_FONT_RATIO * font_px
+        cx, cy = p.bbox.cx, p.bbox.cy
+        matched = False
+        for c in open_stroked:
+            if c.order >= p.order:
+                continue
+            half_sw = 0.5 * c.stroke_width
+            for sp in c.open_subpaths:
+                pts = sp.points
+                if len(pts) < 2:
+                    continue
+                f_a = _frame_touching_point(pts[0], frames, CAPTION_FRAME_TOL_PX)
+                f_b = _frame_touching_point(pts[-1], frames, CAPTION_FRAME_TOL_PX)
+                if f_a is None or f_b is None or f_a is f_b:
+                    continue
+                for seg_idx, ((ax, ay), (bx, by)) in enumerate(sp.segments):
+                    vx, vy = bx - ax, by - ay
+                    seg_len2 = vx * vx + vy * vy
+                    if seg_len2 < 1e-6:
+                        continue
+                    t_proj = ((cx - ax) * vx + (cy - ay) * vy) / seg_len2
+                    t_min = -1e-6 if seg_idx > 0 else 1e-6
+                    t_max = 1.0 + 1e-6 if seg_idx + 1 < len(sp.segments) else 1.0 - 1e-6
+                    if not (t_min <= t_proj <= t_max):
+                        continue
+                    gap = _segment_to_bbox_dist((ax, ay), (bx, by), p.bbox) - half_sw
+                    if gap <= max_gap:
+                        matched = True
+                        break
+                if matched:
+                    break
+            if matched:
+                break
+        if matched:
+            pill_ids.add(p.elem_id)
+            text_ids.add(cap.elem_id)
+    return pill_ids, text_ids
+
+
+def _identify_static_underlined_headings(
+    leaf_boxes: Sequence[PathItem],
+    texts: Sequence[TextItem],
+    open_stroked: Sequence[PathItem],
+    frames: Sequence[PathItem],
+) -> set[str]:
+    """Unscoped-only classification of static underlined headings (WIRE-D09).
+
+    Combined evidence, all required: (1) a SEPARATE straight horizontal rule painted after the box
+    along its bottom edge covering most of its width; (2) heading typography - one bold line whose
+    font is larger than every sibling control's text; (3) sibling control context - at least one
+    other text-bearing leaf in the same frame that has no such rule.
+    """
+
+    def _box_texts(box: PathItem) -> list[TextItem]:
+        return [
+            t
+            for t in texts
+            if t.order > box.order and box.bbox.contains_point(t.bbox.cx, t.bbox.cy, tol=1.0)
+        ]
+
+    def _has_bottom_rule(box: PathItem) -> bool:
+        tol = max(2.0, box.stroke_width if box.has_visible_stroke else 0.0)
+        for r in open_stroked:
+            if r.order <= box.order:
+                continue
+            ops = r.open_subpaths
+            if len(ops) != 1 or len(ops[0].points) != 2 or r.is_dashed:
+                continue
+            (ax, ay), (bx, by) = ops[0].points
+            if abs(ay - by) > 1.0:
+                continue
+            y = 0.5 * (ay + by)
+            if abs(y - box.bbox.y1) > tol + 0.5 * r.stroke_width:
+                continue
+            cover = min(max(ax, bx), box.bbox.x1) - max(min(ax, bx), box.bbox.x0)
+            if cover >= HEADING_RULE_MIN_COVER * box.bbox.w and max(abs(bx - ax), 1e-6) <= box.bbox.w + 4.0:
+                return True
+        return False
+
+    def _frame_of(box: PathItem) -> PathItem | None:
+        hits = [f for f in frames if f is not box and _bbox_contains(f.bbox, box.bbox, tol=CLIP_TOLERANCE_PX)]
+        return min(hits, key=lambda f: f.bbox.area) if hits else None
+
+    info: dict[str, tuple[list[TextItem], bool, PathItem | None]] = {}
+    for box in leaf_boxes:
+        bt = _box_texts(box)
+        if bt:
+            info[box.elem_id] = (bt, _has_bottom_rule(box), _frame_of(box))
+
+    headings: set[str] = set()
+    for box in leaf_boxes:
+        if box.elem_id not in info:
+            continue
+        bt, ruled, frame = info[box.elem_id]
+        if not ruled or len(bt) != 1:
+            continue
+        head = bt[0]
+        if len(head.runs) > 1 and len({r.chunk_index for r in head.runs}) > 1:
+            continue  # multi-line text is not heading typography
+        if not head.is_bold:
+            continue
+        siblings = [
+            (b_texts, b_ruled)
+            for other in leaf_boxes
+            if other is not box and other.elem_id in info
+            for (b_texts, b_ruled, b_frame) in [info[other.elem_id]]
+            if b_frame is frame
+        ]
+        controls = [b_texts for b_texts, b_ruled in siblings if not b_ruled]
+        if not controls:
+            continue
+        sib_font = max(t.effective_font_px for b_texts in controls for t in b_texts)
+        if head.min_font_px <= sib_font + HEADING_FONT_MARGIN_PX:
+            continue
+        headings.add(box.elem_id)
+    return headings
+
+
 def _check_wire_targets_and_frames(
     filled_shapes: Sequence[PathItem],
     closed_stroked_boxes: Sequence[PathItem],
@@ -5474,6 +6851,7 @@ def _check_wire_targets_and_frames(
     min_target_px: float | None,
     target_labels: Sequence[str],
     pack: str,
+    open_stroked: Sequence[PathItem] = (),
 ) -> list[dict]:
     """Checks `wire` `TARGET_SIZE` (filled + outlined clipped leaves) and screen-frame `CLIPPING`."""
     errors: list[dict] = []
@@ -5487,32 +6865,8 @@ def _check_wire_targets_and_frames(
 
     # 1. Wire screen-frame containment clipping (P2-9): detect filled OR stroke-only frames
     #    and flag controls or text extending > 1.5px outside their enclosing frame.
+    frames: list[PathItem] = _detect_wire_frames(solid_controls, texts) if pack == "wire" else []
     if pack == "wire":
-        frames: list[PathItem] = []
-        for cand in solid_controls:
-            if cand.bbox.area < 12_000.0:
-                continue
-            # Top-level screen/frame (not strictly inside a larger non-backdrop frame).
-            if any(
-                other is not cand
-                and other.bbox.area >= 12_000.0
-                and _is_strict_container(other.bbox, cand.bbox)
-                for other in solid_controls
-            ):
-                continue
-            has_content = any(
-                other is not cand
-                and other.bbox.area < 0.5 * cand.bbox.area
-                and cand.bbox.intersection(other.bbox)[2] > 0.0
-                and (other.order > cand.order or _is_strict_container(cand.bbox, other.bbox))
-                for other in solid_controls
-            ) or any(
-                t.order > cand.order and cand.bbox.contains_point(t.bbox.cx, t.bbox.cy, tol=1.0)
-                for t in texts
-            )
-            if has_content:
-                frames.append(cand)
-
         frame_ids = {f.elem_id for f in frames}
         label_pills = [p for p in filled_shapes if p.is_label_pill]
         for frame in frames:
@@ -5593,10 +6947,21 @@ def _check_wire_targets_and_frames(
         return errors
 
     min_t = min_target_px if min_target_px is not None else 44.0
+    # Target-only role filter: confidently identified inter-frame connector captions are excluded
+    # from BOTH scoped matching and unscoped leaf selection (never from frame/clipping/peer checks).
+    caption_pill_ids, caption_text_ids = _identify_connector_caption_pills(
+        [p for p in filled_shapes if not p.is_label_pill],
+        texts,
+        open_stroked,
+        frames,
+        list(solid_controls) + list(filled_shapes),
+    )
     control_pool = [
         p
         for p in (list(filled_shapes) + list(closed_stroked_boxes))
-        if (not p.is_label_pill) and max(p.bbox.w, p.bbox.h) >= 8.0
+        if (not p.is_label_pill)
+        and p.elem_id not in caption_pill_ids
+        and max(p.bbox.w, p.bbox.h) >= 8.0
     ]
 
     if target_labels:
@@ -5607,7 +6972,8 @@ def _check_wire_targets_and_frames(
             matched = [
                 t
                 for t in texts
-                if _term_matches(
+                if t.elem_id not in caption_text_ids
+                and _term_matches(
                     clean_lbl,
                     re.sub(r"\s+", " ", _visible_text_for_item(t)).strip(),
                 )
@@ -5694,12 +7060,18 @@ def _check_wire_targets_and_frames(
                     )
     else:
         # Leaf mode across BOTH filled AND stroke-only controls (C09 / P2-3).
-        for box in solid_controls:
-            has_child_box = any(
+        leaf_pool = [p for p in solid_controls if p.elem_id not in caption_pill_ids]
+        leaf_boxes = [
+            box
+            for box in leaf_pool
+            if not any(
                 other is not box and _is_strict_container(box.bbox, other.bbox)
                 for other in solid_controls
             )
-            if has_child_box:
+        ]
+        heading_ids = _identify_static_underlined_headings(leaf_boxes, texts, open_stroked, frames)
+        for box in leaf_boxes:
+            if box.elem_id in heading_ids:
                 continue
             has_text = any(
                 box.bbox.contains_point(t.bbox.cx, t.bbox.cy, tol=1.0) for t in texts
@@ -6178,6 +7550,12 @@ def grade_svg(
 
         non_backdrop_paths = [p for p in paths if not p.is_backdrop]
         element_count = len(non_backdrop_paths) + len(texts)
+        dimension_assemblies = _detect_dimension_assemblies(
+            non_backdrop_paths, texts, canvas_bg_rgb
+        )
+        dimension_label_ids = {
+            d.label_text_id for d in dimension_assemblies if d.label_text_id is not None
+        }
 
         errors: list[dict] = []
         warnings: list[dict] = []
@@ -6399,6 +7777,7 @@ def grade_svg(
                 font_args=font_args,
                 tmp=tmp,
                 check_pixels=check_pixels,
+                dimension_shafts=dimension_assemblies,
             )
         )
 
@@ -6423,6 +7802,7 @@ def grade_svg(
                 font_args=font_args,
                 tmp=tmp,
                 check_pixels=check_pixels,
+                dimension_label_ids=dimension_label_ids,
             )
             errors.extend(plan_errors)
 
@@ -6503,6 +7883,7 @@ def grade_svg(
                     min_target_px,
                     target_labels,
                     pack,
+                    open_stroked=open_stroked,
                 )
             )
 
