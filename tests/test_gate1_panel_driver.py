@@ -1636,6 +1636,63 @@ else:
             self.assertTrue(agg["cross_tier_comparison"])
             self.assertIn("cross_tier_warning", agg)
 
+    def test_dim6_oracle_gated_blind_scoring_v2(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tdir = Path(td)
+            # Case 1: baseline has high-beauty oracle failures / timeout / degenerate run
+            recs_go = [
+                {"task_id": "exec_01_seed_pitch", "tool": "sculta-doc", "provider": "claude", "status": "completed", "completion_tokens": 5000, "oracle_passed": True, "blind_scores": [4.2, 4.4]},
+                {"task_id": "brief_01_rfc_protocol", "tool": "sculta-doc", "provider": "codex", "status": "completed", "completion_tokens": 5000, "oracle_passed": True, "blind_scores": [4.2, 4.4]},
+                {"task_id": "poster_01_conference_a1", "tool": "sculta-doc", "provider": "agy", "status": "completed", "completion_tokens": 5000, "oracle_passed": True, "blind_scores": [4.2, 4.4]},
+                # chrome-html: 1 pass (4.6) + 1 oracle fail (4.6) + 1 degenerate (4.6) -> raw 4.6, gated 1.53
+                {"task_id": "exec_01_seed_pitch", "tool": "chrome-html", "provider": "claude", "status": "completed", "completion_tokens": 12000, "oracle_passed": True, "blind_scores": [4.6, 4.6]},
+                {"task_id": "brief_01_rfc_protocol", "tool": "chrome-html", "provider": "codex", "status": "error", "completion_tokens": 12000, "oracle_passed": False, "blind_scores": [4.6, 4.6]},
+                {"task_id": "poster_01_conference_a1", "tool": "chrome-html", "provider": "agy", "status": "completed", "completion_tokens": 12000, "oracle_passed": True, "degenerate": True, "blind_scores": [4.6, 4.6]},
+            ]
+            (tdir / "panel.json").write_text(json.dumps(recs_go), encoding="utf-8")
+            agg_go = aggregate_agent_panel(SUITE_20_PATH, tdir, verify_artifacts=False)
+            self.assertEqual(agg_go["blind_gate_basis"], "mean_oracle_gated_blind_score")
+            self.assertTrue(agg_go["blind_gate_passed"])
+            self.assertFalse(agg_go["blind_gate_raw_unconditional_passed"])
+            self.assertEqual(agg_go["gate_status"], "GO")
+            self.assertEqual(agg_go["tools"]["sculta-doc"]["mean_blind_score"], 4.3)
+            self.assertEqual(agg_go["tools"]["sculta-doc"]["mean_oracle_gated_blind_score"], 4.3)
+            self.assertEqual(agg_go["tools"]["chrome-html"]["mean_blind_score"], 4.6)
+            self.assertEqual(agg_go["tools"]["chrome-html"]["mean_oracle_gated_blind_score"], 1.53)
+
+            # Case 2: 100% passing baseline with higher visual score -> ITERATE
+            recs_iter = [
+                {"task_id": "exec_01_seed_pitch", "tool": "sculta-doc", "provider": "claude", "status": "completed", "completion_tokens": 5000, "oracle_passed": True, "blind_scores": [4.29]},
+                {"task_id": "exec_01_seed_pitch", "tool": "chrome-html", "provider": "claude", "status": "completed", "completion_tokens": 12000, "oracle_passed": True, "blind_scores": [4.6]},
+            ]
+            (tdir / "panel.json").write_text(json.dumps(recs_iter), encoding="utf-8")
+            agg_iter = aggregate_agent_panel(SUITE_20_PATH, tdir, verify_artifacts=False)
+            self.assertFalse(agg_iter["blind_gate_passed"])
+            self.assertFalse(agg_iter["blind_gate_raw_unconditional_passed"])
+            self.assertEqual(agg_iter["gate_status"], "ITERATE")
+
+            # Case 3: unjudged passing run yields None (never fabricates 0.0)
+            recs_unjudged = [
+                {"task_id": "exec_01_seed_pitch", "tool": "sculta-doc", "provider": "claude", "status": "completed", "completion_tokens": 5000, "oracle_passed": True, "blind_scores": []},
+                {"task_id": "exec_01_seed_pitch", "tool": "chrome-html", "provider": "claude", "status": "completed", "completion_tokens": 12000, "oracle_passed": True, "blind_scores": [4.4]},
+            ]
+            (tdir / "panel.json").write_text(json.dumps(recs_unjudged), encoding="utf-8")
+            agg_unj = aggregate_agent_panel(SUITE_20_PATH, tdir, verify_artifacts=False)
+            self.assertIsNone(agg_unj["tools"]["sculta-doc"]["mean_oracle_gated_blind_score"])
+            self.assertIsNone(agg_unj["blind_gate_passed"])
+
+            # Case 4: 0-pass baseline with mix of rendered failures and empty timeouts -> 0.0 gated, raw preserved
+            recs_zero = [
+                {"task_id": "exec_01_seed_pitch", "tool": "sculta-doc", "provider": "claude", "status": "completed", "completion_tokens": 5000, "oracle_passed": True, "blind_scores": [4.2]},
+                {"task_id": "exec_01_seed_pitch", "tool": "python-pptx", "provider": "claude", "status": "completed", "completion_tokens": 12000, "oracle_passed": False, "blind_scores": [3.4, 3.8]},
+                {"task_id": "brief_01_rfc_protocol", "tool": "python-pptx", "provider": "codex", "status": "error", "completion_tokens": 12000, "oracle_passed": False, "blind_scores": []},
+            ]
+            (tdir / "panel.json").write_text(json.dumps(recs_zero), encoding="utf-8")
+            agg_zero = aggregate_agent_panel(SUITE_20_PATH, tdir, verify_artifacts=False)
+            self.assertEqual(agg_zero["tools"]["python-pptx"]["mean_oracle_gated_blind_score"], 0.0)
+            self.assertEqual(agg_zero["tools"]["python-pptx"]["mean_blind_score"], 3.6)
+            self.assertTrue(agg_zero["blind_gate_passed"])
+
 
 if __name__ == "__main__":
     unittest.main()

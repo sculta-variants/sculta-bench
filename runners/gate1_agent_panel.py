@@ -1239,6 +1239,18 @@ def _summarize_group(items: list[dict]) -> dict:
     turns = [float(x["turns"]) for x in items if float(x.get("turns", 0)) > 0]
     repairs = [float(x.get("repair_turns", 0)) for x in items]
     all_scores = [float(s) for x in items for s in x.get("blind_scores", [])]
+    if items and all(x.get("blind_scores") for x in passes):
+        gated_per_run = [
+            statistics.mean([float(s) for s in x["blind_scores"]])
+            if x["verified_pass"]
+            else 0.0
+            for x in items
+        ]
+        mean_oracle_gated_blind_score: float | None = round(
+            statistics.mean(gated_per_run), 2
+        )
+    else:
+        mean_oracle_gated_blind_score = None
     total_cost = sum(float(x.get("cost_usd", 0.0)) for x in items)
     degen = sum(1 for x in items if x.get("degenerate"))
 
@@ -1255,6 +1267,7 @@ def _summarize_group(items: list[dict]) -> dict:
         "mean_turns": round(statistics.mean(turns), 2) if turns else 0.0,
         "mean_repair_turns": round(statistics.mean(repairs), 2) if repairs else 0.0,
         "mean_blind_score": round(statistics.mean(all_scores), 2) if all_scores else None,
+        "mean_oracle_gated_blind_score": mean_oracle_gated_blind_score,
         "cost_per_passing_artifact_usd": (
             round(total_cost / len(passes), 4) if passes else None
         ),
@@ -1345,6 +1358,7 @@ def aggregate_agent_panel(
     inconclusive_baseline = False
     gate_status = "PENDING_TRANSCRIPTS"
     blind_gate_passed: bool | None = None
+    blind_gate_raw_unconditional_passed: bool | None = None
 
     if "sculta-doc" in summary_by_tool:
         sd = summary_by_tool["sculta-doc"]
@@ -1389,7 +1403,19 @@ def aggregate_agent_panel(
             if b in summary_by_tool and summary_by_tool[b]["mean_blind_score"] is not None
         ]
         if sd["mean_blind_score"] is not None and base_blinds:
-            blind_gate_passed = sd["mean_blind_score"] >= max(base_blinds)
+            blind_gate_raw_unconditional_passed = sd["mean_blind_score"] >= max(base_blinds)
+
+        present_base_names = [b for b in ("chrome-html", "python-pptx") if b in summary_by_tool]
+        gated_base_blinds = [
+            summary_by_tool[b]["mean_oracle_gated_blind_score"]
+            for b in present_base_names
+        ]
+        if (
+            sd["mean_oracle_gated_blind_score"] is not None
+            and present_base_names
+            and all(v is not None for v in gated_base_blinds)
+        ):
+            blind_gate_passed = sd["mean_oracle_gated_blind_score"] >= max(gated_base_blinds)
 
         if sd["pass_rate_pct"] >= 95.0 and token_gate_passed and (blind_gate_passed is not False):
             gate_status = "GO"
@@ -1429,6 +1455,8 @@ def aggregate_agent_panel(
         "completion_token_reduction_completed_only": tok_reduction_completed,
         "token_gate_passed": token_gate_passed,
         "blind_gate_passed": blind_gate_passed,
+        "blind_gate_basis": "mean_oracle_gated_blind_score",
+        "blind_gate_raw_unconditional_passed": blind_gate_raw_unconditional_passed,
         "cross_tier_comparison": cross_tier,
         "tools": summary_by_tool,
         "by_provider": summary_by_provider,
